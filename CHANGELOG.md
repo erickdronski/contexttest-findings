@@ -215,6 +215,12 @@ recorded in `CORRECTIONS.md`.
   published bytes; before, the 267-byte rule became 274 bytes. The pinned
   `af742fc` checkout has no attributes file, so the README tells Windows users
   to clone with `-c core.autocrlf=false`.
+- Each retracted results folder has a `README.md` holding only a caution notice,
+  which GitHub shows under the file list: the reports there are kept for the
+  record, are not evidence, and should be read after `RETRACTED.md`. Before, the
+  folder view showed three file names and the retracted HTML reports read like
+  any other result. The reports and the existing text of `RETRACTED.md` are
+  unchanged; a test checks that every `-retracted` folder has the notice.
 - A dated addendum at the end of each `RETRACTED.md` (the original text is
   unchanged) states the August setup (ContextTest 0.2.0, three attempts, no
   setup command, no recorded isolation, no pinned model), the measured token
