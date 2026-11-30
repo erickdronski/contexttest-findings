@@ -39,18 +39,21 @@ jobs:
       - name: Every committed report parses, reports a verdict, and carries no machine paths
         run: |
           python - <<'PY'
-          import glob, json, os, re
+          import glob, importlib.util, json, os
+          spec = importlib.util.spec_from_file_location("publish_report", "tools/publish_report.py")
+          publisher = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(publisher)
           reports = sorted(glob.glob("results/**/report.json", recursive=True))
           assert reports, "no committed results"
-          home = re.compile(r"/(Users|home)/[^/\s\"<]+/")
           for path in reports:
-              data = json.load(open(path))
+              data = json.load(open(path, encoding="utf-8"))
               assert data["comparison"]["winner"], path
               retracted = "retracted" in path
               if not retracted:
                   for name in ("report.json", "report.html"):
-                      text = open(os.path.join(os.path.dirname(path), name)).read()
-                      assert not home.search(text), f"{path}: {name} contains a local path; publish with tools/publish_report.py"
+                      text = open(os.path.join(os.path.dirname(path), name), encoding="utf-8").read()
+                      found = publisher.find_machine_path(text)
+                      assert not found, f"{path}: {name} contains a local path; publish with tools/publish_report.py"
               print("ok:", path, "->", data["comparison"]["winner"], "(retracted, kept unedited)" if retracted else "")
           PY
       - name: Fixture test suites fail before the change, as they must

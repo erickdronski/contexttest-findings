@@ -208,17 +208,58 @@ def main(argv):
     print(f"publish_report: wrote {destination}/report.json and report.html")
 
 
+# Home directories on macOS, Linux (including /var/home and WSL's /mnt/c/Users),
+# Windows and WSL network paths, root's home, and ~user. A path is matched
+# whether or not a slash follows the user name. Web URLs are skipped first, so
+# https://api.github.com/users/<name> is not mistaken for a home directory.
+HOME_PATHS = re.compile(
+    r"/(?:[Uu]sers|home)/[^/\s\"'<>\\]+"
+    r"|/root(?=[/\s\"'<>\\]|$)"
+    r"|[A-Za-z]:[\\/]+[Uu]sers[\\/]+[^\\/\s\"'<>]+"
+    r"|\\\\wsl(?:\$|\.localhost)\\"
+    r"|(?<![\w/~])~[a-z_][\w.-]*/",
+    re.MULTILINE,
+)
+# A local ContextTest path that the scrubber did not recognise, for example a
+# report produced in another checkout.
+LEFTOVER_PATHS = re.compile(r"/\.contexttest/(?:worktrees|reports)/")
+WEB_URL = re.compile(r"https?://[^\s\"'<>\\]+")
+
+
+def find_machine_path(text, home=None):
+    """Return the first machine-specific path left in text, or None.
+
+    This is a path check, not a general secret scanner: other absolute paths
+    (/private/tmp/..., /Volumes/..., /srv/...) pass, so review a report before
+    sharing it.
+    """
+    home = (os.path.expanduser("~") if home is None else home).rstrip("/")
+    scanned = WEB_URL.sub(" ", text)
+    found = HOME_PATHS.search(scanned) or LEFTOVER_PATHS.search(scanned)
+    if found:
+        return found.group(0)
+    if len([part for part in home.split("/") if part]) >= MIN_PATH_PARTS and home in scanned:
+        return home
+    return None
+
+
+def mask(path):
+    """Hide most of the user name in a path quoted in an error message."""
+    return re.sub(
+        r"((?:[Uu]sers|home)[\\/]+|~)([^\\/\s\"'<>])[^\\/\s\"'<>]*",
+        lambda m: m.group(1) + m.group(2) + "***",
+        path,
+    )
+
+
 def assert_no_machine_paths(text, name):
     # Refuse foreign-machine homes instead of silently exporting a report that
-    # was only scrubbed for the machine running this tool. This is a path check,
-    # not a general secret scanner; review the report before sharing it.
-    homes = re.compile(
-        r"/(?:Users|home)/[^/\s\"<>]+(?:/|$)|[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"<>]+",
-        re.MULTILINE,
-    )
-    if homes.search(text) or os.path.expanduser("~") in text:
+    # was only scrubbed for the machine running this tool.
+    found = find_machine_path(text)
+    if found:
         raise ValueError(
-            f"{name} still contains a machine home path; refusing to publish"
+            f"{name} still contains a machine path ({mask(found)!r}); refusing to publish. "
+            "Run from the checkout that produced the report, or remove the path from the source."
         )
 
 

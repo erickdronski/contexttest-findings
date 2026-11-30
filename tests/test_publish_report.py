@@ -147,7 +147,7 @@ class TestPublishReport(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.source.write_text(json.dumps({"output": path}))
-                with self.assertRaisesRegex(ValueError, "machine home path"):
+                with self.assertRaisesRegex(ValueError, "still contains a machine path"):
                     self.publish()
                 self.assertFalse(self.destination.exists())
 
@@ -157,7 +157,7 @@ class TestPublishReport(unittest.TestCase):
                 "/home/anotherperson/repo"
             )
 
-        with self.assertRaisesRegex(ValueError, "machine home path"):
+        with self.assertRaisesRegex(ValueError, "still contains a machine path"):
             self.publish(leak)
         self.assertFalse(self.destination.exists())
 
@@ -171,6 +171,56 @@ class TestPublishReport(unittest.TestCase):
             publisher.walk(
                 {str(self.root): 1, "<repo>": 2}, publisher.scrubber(str(self.root))
             )
+
+
+class TestMachinePathCheck(unittest.TestCase):
+    HOME = "/Users/runner-of-this-tool"
+
+    def test_home_paths_in_every_common_form_are_found(self):
+        refused = [
+            "cwd was /Users/alice (not scrubbed)",
+            "cd /home/bob && ls",
+            'HOME="/Users/carol"',
+            "/Users/dave/project/x",
+            "/home/erin/",
+            r"C:\Users\frank\repo",
+            r"C:\\Users\\frank\\repo",
+            "C:/Users/grace",
+            "/root/work/repo/x.py",
+            "cd /root",
+            "/mnt/c/Users/heidi/x",
+            "~ivan/project",
+            "/Users/Shared/x",
+            "/var/home/judy/x",
+            r"\\wsl$\Ubuntu\home\ken\x",
+            "/data/home/laura/x",
+            "/users/mallory/x",
+            "~/Projects/x/.contexttest/worktrees/run/trial/file",
+            "file:///Users/nina/report.html",
+            "/Users/runner-of-this-tool",
+        ]
+        for text in refused:
+            with self.subTest(text=text):
+                self.assertIsNotNone(publisher.find_machine_path(text, self.HOME))
+
+    def test_placeholders_and_ordinary_paths_are_accepted(self):
+        accepted = [
+            "<worktree>/experiments/x.py and ~/notes and <repo>/tools",
+            "~/.claude/projects/<repo-key>/memory/",
+            "see /rooted/path and /homes/x and https://example.com/a",
+            "https://api.github.com/users/octocat and https://example.com/home/index",
+            "/usr/bin/python3 and /private/tmp/build and /opt/homebrew",
+        ]
+        for text in accepted:
+            with self.subTest(text=text):
+                self.assertIsNone(publisher.find_machine_path(text, self.HOME))
+
+    def test_refusal_names_the_path_with_the_user_name_masked(self):
+        with self.assertRaises(ValueError) as caught:
+            publisher.assert_no_machine_paths("cwd was /Users/alice/work", "report.json")
+        message = str(caught.exception)
+        self.assertIn("'/Users/a***'", message)
+        self.assertNotIn("alice", message)
 
 
 class TestScrubber(unittest.TestCase):

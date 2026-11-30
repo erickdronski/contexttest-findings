@@ -20,6 +20,14 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- The check that refuses to publish a report containing a home directory
+  missed common forms: `/Users/alice` with no trailing slash, `/home/bob` before
+  a space, `HOME="/Users/carol"`, `/root/...`, lowercase `/users/...`, `~ivan/`
+  and WSL paths. It now finds all of them, and also refuses leftover
+  `/.contexttest/worktrees/` or `/.contexttest/reports/` paths. Web URLs such as
+  `https://api.github.com/users/<name>` are not mistaken for homes. CI uses the
+  same function instead of a weaker copy of the pattern.
+
 - `tools/publish_report.py --omit-agent-transcripts` looked for trials only
   under `variants`, so for an ablation report (trials under `arms`) it omitted
   nothing and still exited 0. It now replaces the transcripts of every trial in
@@ -46,6 +54,11 @@ recorded in `CORRECTIONS.md`.
   commit exists on GitHub only as a pull-request head. The block now checks out
   tag `v0.3.2`'s commit `9f7c6f1`, which has the same source tree, verifies the
   tree hash, and stops at the first failing command.
+
+### Changed
+
+- A refused export now names the offending path, with the user name masked
+  (`'/Users/a***'`), instead of only saying that one exists.
 
 ### Added
 
