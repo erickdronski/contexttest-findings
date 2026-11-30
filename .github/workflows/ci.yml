@@ -9,32 +9,65 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  verify:
-    name: experiments are well-formed and fixtures pass
-    runs-on: ubuntu-latest
+  tests:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The tools must run on Python 3.9. setup-python offers 3.9 for Ubuntu
+        # 22.04 and 24.04 and for Intel macOS, not for the Apple silicon
+        # runners behind macos-latest, so the 3.9 leg runs on Ubuntu only.
+        os: [ubuntu-24.04, macos-latest]
+        python: ["3.9", "3.12", "3.14"]
+        exclude:
+          - os: macos-latest
+            python: "3.9"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
       - name: Unit tests (export, worktree sanitizing and its allow-list, verifier, reproduction checker)
         run: python -m unittest discover -s tests -v
+      - name: Unit tests under Python 3.9's old parser (no 3.10-only grammar)
+        if: matrix.python == '3.9'
+        run: python -X oldparser -m unittest discover -s tests
       - name: Published results recompute from their trial rows and the evidence is unchanged
         # Every README figure, summary, p-value and pooled row; the SHA-256 manifest;
         # machine paths; experiment structure; fixtures fail for the right reason.
         run: python tools/verify_results.py
 
-  reproduce:
-    name: README reproduction block runs end to end with an offline stub agent
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  lint:
+    name: lint (ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - name: Install ruff (CI only; the tools themselves use the standard library)
+        run: python -m pip install ruff==0.17.5
+      - name: Lint the tools and tests with ruff's default rules for Python 3.9
+        run: ruff check --no-cache --target-version py39 tools tests tests/stub-agent/codex
+
+  reproduce:
+    name: README reproduction block runs end to end with an offline stub agent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
         with:
           node-version: "24"
       - name: Run the "Reproduce it" block (real clones and harness; stub instead of a model)

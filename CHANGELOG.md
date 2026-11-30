@@ -109,6 +109,16 @@ recorded in `CORRECTIONS.md`.
 
 ### Changed
 
+- CI pins every action to a commit SHA of a current release
+  (`actions/checkout` v7.0.1, `actions/setup-python` v7.1.0, `actions/setup-node`
+  v7.1.0), which removes the Node 20 deprecation warning on every run; runs the
+  tests and the verifier on Python 3.9, 3.12 and 3.14 on Ubuntu and macOS (3.9
+  on Ubuntu only, where setup-python offers it), including a run under Python
+  3.9's old parser; lints `tools/` and `tests/` with ruff 0.17.5; sets timeouts
+  and cancels superseded pull-request runs. Dependabot keeps the action pins
+  current. Job names are stable so they can be required status checks on
+  `main`.
+
 - `tools/publish_report.py` errors now say what to do: outside a Git checkout,
   `git` missing, an unparseable `CONTEXTTEST_CLI`, a renderer that is missing,
   fails (with its last line of output) or writes no HTML, a destination under a
