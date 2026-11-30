@@ -1,3 +1,5 @@
 node_modules/
 .contexttest/
 __pycache__/
+# Left by an export interrupted before it could clean up; never evidence.
+.report-draft-*/

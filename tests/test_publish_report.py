@@ -3,6 +3,8 @@
 import importlib.util
 import json
 import os
+import signal
+import time
 import subprocess
 import sys
 import tempfile
@@ -256,6 +258,59 @@ class TestBadInput(unittest.TestCase):
         self.assertEqual(status, 130)
         self.assertFalse(destination.exists())
         self.assertFalse(list(self.dir.glob(".report-draft-*")))
+
+
+class TestInterruptedExport(unittest.TestCase):
+    """An export stopped part-way leaves nothing behind, not even new parent directories."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.dir = Path(temporary.name)
+        self.source = self.dir / "input.json"
+        self.source.write_text(json.dumps(report()))
+        self.parent = self.dir / "results/new-experiment/2026-12-01"
+        self.destination = self.parent / "run-1"
+
+    def start(self, renderer):
+        return subprocess.Popen(
+            [sys.executable, str(TOOL), str(self.source), str(self.destination)],
+            cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            env={**os.environ, "CONTEXTTEST_CLI": renderer},
+        )
+
+    def assert_nothing_left(self):
+        self.assertFalse(self.destination.exists())
+        self.assertFalse((self.dir / "results").exists(), "created parent directories must be removed")
+
+    @unittest.skipUnless(hasattr(signal, "SIGHUP"), "POSIX signals")
+    def test_sigterm_and_sighup_remove_the_staging_directory(self):
+        slow = f"{sys.executable} -c 'import time; time.sleep(30)'"
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=signum):
+                process = self.start(slow)
+                deadline = time.time() + 20
+                while time.time() < deadline and not list(self.parent.glob(".report-draft-*")):
+                    time.sleep(0.05)
+                self.assertTrue(list(self.parent.glob(".report-draft-*")), "the export never started staging")
+                process.send_signal(signum)
+                _, stderr = process.communicate(timeout=20)
+                self.assertEqual(process.returncode, 128 + signum, stderr)
+                self.assertIn("nothing was published", stderr)
+                self.assert_nothing_left()
+
+    def test_failed_render_removes_parents_it_created(self):
+        process = self.start("false")
+        process.communicate(timeout=20)
+        self.assertEqual(process.returncode, 1)
+        self.assert_nothing_left()
+
+    def test_staging_directories_are_ignored_by_git(self):
+        ignored = subprocess.run(
+            ["git", "check-ignore", "-q", "results/x/2026-12-01/.report-draft-abc123/report.json"],
+            cwd=ROOT,
+        )
+        self.assertEqual(ignored.returncode, 0)
 
 
 class TestMachinePathCheck(unittest.TestCase):

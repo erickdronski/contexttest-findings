@@ -20,6 +20,13 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- An export stopped by SIGTERM or SIGHUP left its `.report-draft-*` staging
+  directory beside the destination, inside `results/`, where `git add` would
+  commit it; a failed export also left behind the parent directories it had
+  created. Both signals now unwind the export (exit status 128 plus the signal
+  number, nothing published), failures remove the directories the run created,
+  and `.gitignore` ignores `.report-draft-*/`.
+
 - `tools/publish_report.py` crashed with a Python traceback on input that was
   valid JSON but not a report (a list, a string, `"variants": null`, variants
   holding strings), on deeply nested input and on Ctrl-C. It now checks the

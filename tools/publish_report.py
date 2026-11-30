@@ -26,6 +26,8 @@ import json
 import os
 import re
 import shlex
+import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -259,23 +261,46 @@ def main(argv):
         )
     serialized = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     assert_no_machine_paths(serialized, "report.json")
-    destination.parent.mkdir(parents=True, exist_ok=True)
     cli = shlex.split(os.environ.get("CONTEXTTEST_CLI", DEFAULT_CLI))
     if not cli:
         raise ValueError("CONTEXTTEST_CLI must name a renderer")
-    with tempfile.TemporaryDirectory(
-        prefix=".report-draft-", dir=destination.parent
-    ) as staging:
-        target = Path(staging) / "report.json"
+    created = make_parents(destination.parent)
+    staging = None
+    published = False
+    try:
+        # Stage beside the destination so the final rename stays on one
+        # filesystem and publishes both files at once.
+        staging = Path(tempfile.mkdtemp(prefix=".report-draft-", dir=destination.parent))
+        target = staging / "report.json"
         target.write_text(serialized, encoding="utf-8")
         subprocess.run([*cli, "report", str(target)], check=True)
         for name in ("report.json", "report.html"):
-            assert_no_machine_paths(
-                (Path(staging) / name).read_text(encoding="utf-8"), name
-            )
-        # Publish the complete pair together; failures above leave no destination.
-        Path(staging).rename(destination)
+            assert_no_machine_paths((staging / name).read_text(encoding="utf-8"), name)
+        staging.rename(destination)
+        published = True
+    finally:
+        if not published:
+            if staging is not None:
+                shutil.rmtree(staging, ignore_errors=True)
+            for directory in reversed(created):
+                try:
+                    directory.rmdir()
+                except OSError:
+                    break
     print(f"publish_report: wrote {destination}/report.json and report.html")
+
+
+def make_parents(directory):
+    """Create directory and any missing parents; return the ones created, outermost first."""
+    missing = []
+    current = Path(directory)
+    while not current.exists() and current != current.parent:
+        missing.append(current)
+        current = current.parent
+    missing.reverse()
+    for path in missing:
+        path.mkdir()
+    return missing
 
 
 # Home directories on macOS, Linux (including /var/home and WSL's /mnt/c/Users),
@@ -333,14 +358,32 @@ def assert_no_machine_paths(text, name):
         )
 
 
+class Terminated(Exception):
+    """SIGTERM or SIGHUP arrived; unwind so staging files are removed."""
+
+    def __init__(self, signum):
+        super().__init__(signum)
+        self.signum = signum
+
+
+def _terminate(signum, frame):
+    raise Terminated(signum)
+
+
 def run(argv):
     """Run the tool and return its exit status, printing one line on failure."""
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _terminate)
     try:
         main(argv)
         return 0
     except KeyboardInterrupt:
         print("publish_report: interrupted; nothing was published", file=sys.stderr)
         return 130
+    except Terminated as stop:
+        print(f"publish_report: stopped by signal {stop.signum}; nothing was published", file=sys.stderr)
+        return 128 + stop.signum
     except RecursionError:
         print("publish_report: the report is nested too deeply to process; nothing was published",
               file=sys.stderr)
