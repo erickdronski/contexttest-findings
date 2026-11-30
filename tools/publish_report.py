@@ -16,9 +16,9 @@ finish in a temporary directory before either artifact is published.
     python3 tools/publish_report.py .contexttest/reports/<run>/report.json \\
         results/<experiment>/<date>/run-1
 
-The HTML is rendered by contexttest. Set CONTEXTTEST_CLI to use a local
-checkout instead of the published package, e.g.
-CONTEXTTEST_CLI="node ../contexttest/src/cli.mjs".
+The HTML is rendered by ContextTest. By default npx downloads release v0.3.2
+from GitHub and runs it (network required). Set CONTEXTTEST_CLI to use a local
+checkout instead, e.g. CONTEXTTEST_CLI="node ../contexttest/src/cli.mjs".
 """
 
 import argparse
@@ -33,7 +33,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-DEFAULT_CLI = "npx --yes github:erickdronski/contexttest"
+# The renderer that produced every published report. Pinned, so a later
+# ContextTest release cannot change what a re-export writes.
+DEFAULT_CLI = "npx --yes github:erickdronski/contexttest#v0.3.2"
 # Reports written before ContextTest 0.3.0 have no kind; they are experiments.
 KNOWN_KINDS = ("experiment", "ablation", "aggregate")
 TRANSCRIPT_STREAMS = ("stdout", "stderr")

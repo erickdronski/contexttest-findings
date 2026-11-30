@@ -384,6 +384,13 @@ class TestMessages(unittest.TestCase):
                      "exit status:", "130  interrupted"):
             self.assertIn(text, result.stdout)
 
+    def test_default_renderer_is_the_pinned_release_that_rendered_the_published_reports(self):
+        # An unpinned default ran whatever the harness's default branch held that day.
+        self.assertEqual(publisher.DEFAULT_CLI, "npx --yes github:erickdronski/contexttest#v0.3.2")
+        versions = {json.loads(p.read_text(encoding="utf-8"))["version"]
+                    for p in ROOT.glob("results/currency-format-codex/2026-11-24/report.json")}
+        self.assertEqual(versions, {"0.3.2"})
+
     def test_success_names_only_the_published_files(self):
         # CONTEXTTEST_CLI is split like a shell line, so a path with spaces is quoted.
         renderer = f"{shlex.quote(sys.executable)} {shlex.quote(str(ROOT / 'tests/stub-agent/copy_renderer.py'))}"

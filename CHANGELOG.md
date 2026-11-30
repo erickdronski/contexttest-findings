@@ -9,6 +9,14 @@ recorded in `CORRECTIONS.md`.
 
 ### Breaking
 
+- `tools/publish_report.py`'s default renderer is now pinned to ContextTest
+  v0.3.2 (`npx --yes github:erickdronski/contexttest#v0.3.2`), the release that
+  rendered the published reports, instead of whatever the harness's default
+  branch held on the day of the export. Re-exports stay byte-identical when a
+  later ContextTest release changes its HTML. Migration: to render with another
+  version, set `CONTEXTTEST_CLI`, for example
+  `CONTEXTTEST_CLI="node ../contexttest/src/cli.mjs"`.
+
 - `tools/sanitize_worktree.py` now refuses to run in a linked worktree that
   ContextTest did not create (anywhere other than
   `<repository>/.contexttest/worktrees/<run>/<trial>`), and refuses to delete
