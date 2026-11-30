@@ -1,13 +1,16 @@
 """Report export regressions; no agent or network calls."""
 
+import contextlib
 import importlib.util
+import io
 import json
 import os
+import shlex
 import signal
-import time
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -38,18 +41,19 @@ class TestPublishReport(unittest.TestCase):
     def render(self, command, **kwargs):
         source = Path(command[-1])
         source.with_name("report.html").write_text(source.read_text())
+        return subprocess.CompletedProcess(command, 0, "", "")
 
     def publish(self, renderer=None, flags=()):
-        with (
-            patch.object(publisher, "repository_root", return_value=str(self.root)),
-            patch.object(
-                publisher.subprocess, "run", side_effect=renderer or self.render
-            ),
-            patch.dict(os.environ, {"CONTEXTTEST_CLI": "test-renderer"}),
-        ):
-            publisher.main(
-                ["publish_report.py", *flags, str(self.source), str(self.destination)]
-            )
+        # ExitStack rather than a parenthesised with-statement: that grammar is
+        # documented from Python 3.10, and these tools support 3.9. The home
+        # directory is fixed so the suite does not depend on the runner's HOME.
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(publisher, "repository_root", return_value=str(self.root)))
+            stack.enter_context(patch.object(publisher.subprocess, "run", side_effect=renderer or self.render))
+            stack.enter_context(patch.object(publisher.os.path, "expanduser", return_value="/Users/test-runner"))
+            stack.enter_context(patch.dict(os.environ, {"CONTEXTTEST_CLI": "test-renderer"}))
+            stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            publisher.main(["publish_report.py", *flags, str(self.source), str(self.destination)])
 
     def test_complete_pair_published_after_rendering(self):
         self.publish()
@@ -132,10 +136,10 @@ class TestPublishReport(unittest.TestCase):
         self.assertFalse(self.destination.exists())
 
     def test_renderer_failure_leaves_no_partial_publication(self):
-        def fail(*args, **kwargs):
-            raise subprocess.CalledProcessError(1, "test-renderer")
+        def fail(command, **kwargs):
+            return subprocess.CompletedProcess(command, 1, "", "Error: renderer broke")
 
-        with self.assertRaises(subprocess.CalledProcessError):
+        with self.assertRaisesRegex(ValueError, r"renderer failed with exit status 1 \(Error: renderer broke\)"):
             self.publish(fail)
         self.assertFalse(self.destination.exists())
         self.assertFalse(list(self.root.glob(".report-draft-*")))
@@ -165,6 +169,7 @@ class TestPublishReport(unittest.TestCase):
             Path(command[-1]).with_name("report.html").write_text(
                 "/home/anotherperson/repo"
             )
+            return subprocess.CompletedProcess(command, 0, "", "")
 
         with self.assertRaisesRegex(ValueError, "still contains a machine path"):
             self.publish(leak)
@@ -173,12 +178,12 @@ class TestPublishReport(unittest.TestCase):
     def test_paths_in_dictionary_keys_are_scrubbed_without_losing_values(self):
         data = {str(self.root / "file"): {"score": 0.5}}
         self.assertEqual(
-            publisher.walk(data, publisher.scrubber(str(self.root))),
+            publisher.walk(data, publisher.scrubber(str(self.root), "/Users/test-runner")),
             {"<repo>/file": {"score": 0.5}},
         )
         with self.assertRaisesRegex(ValueError, "merge distinct"):
             publisher.walk(
-                {str(self.root): 1, "<repo>": 2}, publisher.scrubber(str(self.root))
+                {str(self.root): 1, "<repo>": 2}, publisher.scrubber(str(self.root), "/Users/test-runner")
             )
 
 
@@ -253,6 +258,7 @@ class TestBadInput(unittest.TestCase):
 
         with patch.object(publisher, "repository_root", return_value=str(self.dir)), \
                 patch.object(publisher.subprocess, "run", side_effect=interrupt), \
+                patch.object(publisher.os.path, "expanduser", return_value="/Users/test-runner"), \
                 patch.dict(os.environ, {"CONTEXTTEST_CLI": "test-renderer"}):
             status = publisher.run(["publish_report.py", str(source), str(destination)])
         self.assertEqual(status, 130)
@@ -311,6 +317,81 @@ class TestInterruptedExport(unittest.TestCase):
             cwd=ROOT,
         )
         self.assertEqual(ignored.returncode, 0)
+
+
+class TestMessages(unittest.TestCase):
+    """Each external failure says what went wrong and what to do, in one line."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.dir = Path(temporary.name)
+        self.source = self.dir / "input.json"
+        self.source.write_text(json.dumps(report()))
+
+    def run_tool(self, renderer="false", cwd=ROOT, destination=None, env=None):
+        environment = {**os.environ, "CONTEXTTEST_CLI": renderer, **(env or {})}
+        return subprocess.run(
+            [sys.executable, str(TOOL), str(self.source), str(destination or self.dir / "out")],
+            cwd=cwd, capture_output=True, text=True, env=environment,
+        )
+
+    def assert_message(self, result, expected, status=1):
+        self.assertEqual(result.returncode, status, result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+        self.assertIn(expected, result.stderr)
+
+    def test_outside_a_git_checkout(self):
+        outside = self.dir / "not-a-checkout"
+        outside.mkdir()
+        self.assert_message(self.run_tool(cwd=outside, env={"GIT_CEILING_DIRECTORIES": str(self.dir)}),
+                            "run this from inside the contexttest-findings checkout")
+
+    def test_git_missing(self):
+        self.assert_message(self.run_tool(env={"PATH": str(self.dir / "empty")}), "git was not found on PATH")
+
+    def test_renderer_problems(self):
+        cases = {
+            'node "unterminated': "CONTEXTTEST_CLI is not a valid command line (No closing quotation)",
+            "   ": "CONTEXTTEST_CLI must name a renderer",
+            "no-such-renderer-xyz": "renderer not found: no-such-renderer-xyz (check CONTEXTTEST_CLI)",
+            "false": "renderer failed with exit status 1",
+            "true": "renderer exited 0 but wrote no report.html; nothing was published",
+        }
+        for renderer, expected in cases.items():
+            with self.subTest(renderer=renderer):
+                self.assert_message(self.run_tool(renderer=renderer), expected)
+                self.assertFalse((self.dir / "out").exists())
+
+    def test_destination_under_a_file(self):
+        (self.dir / "afile").write_text("x")
+        self.assert_message(self.run_tool(destination=self.dir / "afile/child/run-1"),
+                            "afile is not a directory")
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root can write anywhere")
+    def test_destination_parent_not_writable(self):
+        locked = self.dir / "locked"
+        locked.mkdir()
+        locked.chmod(0o500)
+        self.addCleanup(locked.chmod, 0o700)
+        self.assert_message(self.run_tool(destination=locked / "run-1"), "(permission denied)")
+
+    def test_help_names_the_environment_network_use_and_exit_status(self):
+        result = subprocess.run([sys.executable, str(TOOL), "--help"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0)
+        for text in ("CONTEXTTEST_CLI", "npx downloads", "Git top level of the current directory",
+                     "exit status:", "130  interrupted"):
+            self.assertIn(text, result.stdout)
+
+    def test_success_names_only_the_published_files(self):
+        # CONTEXTTEST_CLI is split like a shell line, so a path with spaces is quoted.
+        renderer = f"{shlex.quote(sys.executable)} {shlex.quote(str(ROOT / 'tests/stub-agent/copy_renderer.py'))}"
+        result = self.run_tool(renderer=renderer)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip().splitlines(), [
+            f"publish_report: wrote {self.dir / 'out'}/report.json and report.html"
+        ])
 
 
 class TestMachinePathCheck(unittest.TestCase):
@@ -423,11 +504,18 @@ class TestScrubber(unittest.TestCase):
             with self.subTest(text=text[:30]):
                 self.assertEqual(self.scrub(text), text)
 
-    def test_paths_too_short_to_replace_safely_are_refused(self):
-        for root, home in (("/", self.HOME), ("/app", self.HOME), ("/w", self.HOME), (self.ROOT, "/"), (self.ROOT, "")):
-            with self.subTest(root=root, home=home):
+    def test_repository_paths_too_short_to_replace_safely_are_refused(self):
+        # "/app" would otherwise turn "web-app" and "/application" into placeholders.
+        for root in ("/", "/app", "/w"):
+            with self.subTest(root=root):
                 with self.assertRaisesRegex(ValueError, "too short to replace safely"):
-                    publisher.scrubber(root, home)
+                    publisher.scrubber(root, self.HOME)
+
+    def test_a_home_too_short_to_identify_anyone_is_left_alone(self):
+        for home in ("/", ""):
+            with self.subTest(home=home):
+                scrub = publisher.scrubber(self.ROOT, home)
+                self.assertEqual(scrub("see /usr/bin and %s/x" % self.ROOT), "see /usr/bin and <repo>/x")
 
 
 if __name__ == "__main__":

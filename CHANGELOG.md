@@ -20,6 +20,12 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- The test suite failed for contributors whose Git configuration signs commits
+  (the sanitizer test inherited it) and with `HOME=/` (four export tests). Test
+  repositories now ignore the global and system Git configuration, and export
+  tests fix the home directory. The tests also no longer use the parenthesised
+  multi-item `with` statement, which Python documents only from 3.10.
+
 - An export stopped by SIGTERM or SIGHUP left its `.report-draft-*` staging
   directory beside the destination, inside `results/`, where `git add` would
   commit it; a failed export also left behind the parent directories it had
@@ -57,8 +63,10 @@ recorded in `CORRECTIONS.md`.
   replacements had no boundary, so `<repo>-backup` or `/Users/samantha` were
   rewritten too. Sixteen published October transcripts were altered; they are
   listed, with the effect on results (none), in `CORRECTIONS.md`. Replacements
-  now match whole paths only, and repository or home paths with fewer than two
-  components are refused instead of being replaced inside unrelated text.
+  now match whole paths only, and a repository path with fewer than two
+  components (`/app`) is refused instead of being replaced inside unrelated
+  text. A home directory that short (`HOME=/`) is left unreplaced instead of
+  producing a misleading "machine home path" refusal.
 
 - `tools/sanitize_worktree.py` ignored its arguments, so `--help`, `--dry-run`
   or a typo deleted the answer-key files of any linked worktree it was run in,
@@ -73,6 +81,17 @@ recorded in `CORRECTIONS.md`.
   tree hash, and stops at the first failing command.
 
 ### Changed
+
+- `tools/publish_report.py` errors now say what to do: outside a Git checkout,
+  `git` missing, an unparseable `CONTEXTTEST_CLI`, a renderer that is missing,
+  fails (with its last line of output) or writes no HTML, a destination under a
+  file, and an unwritable parent each get one line instead of a raw subprocess
+  error or a `[Errno 2]` naming a deleted staging file. The renderer's own
+  output is captured and shown only on failure or with the new `--verbose`, so
+  a successful run no longer starts with a line naming the staging directory.
+  `--help` documents `CONTEXTTEST_CLI` (and how to quote a path with spaces),
+  the default renderer download, the working-directory rule and the exit
+  statuses.
 
 - README corrections, each logged in `CORRECTIONS.md` where it changes a
   published claim: the token cost of a delivered rule is the measured 415 to 423

@@ -41,13 +41,49 @@ OMITTED = "[Agent transcript omitted from public export]"
 
 
 def repository_root():
-    out = subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    """The Git top level of the current directory: the paths that become <repo>."""
+    try:
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise ValueError("git was not found on PATH") from exc
+    if out.returncode != 0:
+        raise ValueError(
+            "run this from inside the contexttest-findings checkout that produced the report "
+            f"(no Git repository at {Path.cwd()})"
+        )
     return out.stdout.strip()
+
+
+def renderer_command():
+    """The renderer from CONTEXTTEST_CLI, split like a shell line, or the pinned default."""
+    value = os.environ.get("CONTEXTTEST_CLI", DEFAULT_CLI)
+    try:
+        cli = shlex.split(value)
+    except ValueError as exc:
+        raise ValueError(f"CONTEXTTEST_CLI is not a valid command line ({exc})") from exc
+    if not cli:
+        raise ValueError("CONTEXTTEST_CLI must name a renderer")
+    return cli
+
+
+def render(cli, target, verbose=False):
+    """Run `<cli> report <target>`; its output is shown only on failure or with --verbose."""
+    try:
+        result = subprocess.run([*cli, "report", str(target)], capture_output=True, text=True)
+    except FileNotFoundError as exc:
+        raise ValueError(f"renderer not found: {cli[0]} (check CONTEXTTEST_CLI)") from exc
+    except PermissionError as exc:
+        raise ValueError(f"renderer {cli[0]} is not executable (check CONTEXTTEST_CLI)") from exc
+    output = "\n".join(part for part in (result.stdout, result.stderr) if part).strip()
+    if verbose and output:
+        print(output)
+    if result.returncode != 0:
+        last = output.splitlines()[-1] if output else "no output"
+        raise ValueError(
+            f"renderer failed with exit status {result.returncode} ({last}); nothing was published"
+        )
+    if not (Path(target).parent / "report.html").is_file():
+        raise ValueError("renderer exited 0 but wrote no report.html; nothing was published")
 
 
 # Run ids and trial directory names are slugs; a path segment ends at the first
@@ -76,12 +112,14 @@ def scrubber(root, home=None):
     Code's project key for the repository <repo-key>, and the home directory
     ~. Each replacement matches only a whole path: a longer path that merely
     starts with the same characters (repo-backup, repo.old) is left alone, and
-    the character after a path is never consumed.
+    the character after a path is never consumed. A repository path too short
+    to replace safely (/ or /app) is refused; a home directory that short (a
+    service account's HOME=/) identifies no one and is not replaced.
     """
     home = (os.path.expanduser("~") if home is None else home).rstrip("/")
     root = root.rstrip("/")
     _check_depth("repository", root)
-    _check_depth("home", home)
+    replace_home = len([part for part in home.split("/") if part]) >= MIN_PATH_PARTS
     worktree = re.compile(
         re.escape(root) + r"/\.contexttest/worktrees/" + SLUG + "/" + SLUG + r"(?![A-Za-z0-9_-])"
     )
@@ -97,7 +135,7 @@ def scrubber(root, home=None):
         text = worktree.sub("<worktree>", text)
         text = repo.sub("<repo>", text)
         text = mangled.sub("<repo-key>", text)
-        return user_home.sub("~", text)
+        return user_home.sub("~", text) if replace_home else text
 
     return scrub
 
@@ -233,8 +271,34 @@ def walk(value, scrub):
     return value
 
 
+EPILOG = f"""\
+Run this from the root of the contexttest-findings checkout that produced the
+report: the Git top level of the current directory is what gets replaced by
+<repo>, and its trial worktrees by <worktree>.
+
+environment:
+  CONTEXTTEST_CLI   renderer command, split like a shell line; quote a path that
+                    contains spaces, e.g.
+                    CONTEXTTEST_CLI="node '/path with spaces/src/cli.mjs'"
+                    default: {DEFAULT_CLI}
+                    (npx downloads that ContextTest release from GitHub and runs it)
+
+exit status:
+  0    both files published
+  1    nothing published; the message says why
+  2    usage error
+  130  interrupted (Ctrl-C); nothing published
+"""
+
+
 def main(argv):
-    parser = argparse.ArgumentParser(description="Publish a portable ContextTest report.")
+    parser = argparse.ArgumentParser(
+        prog="publish_report.py",
+        description="Publish a portable ContextTest report: replace this machine's paths, "
+        "re-render the HTML, and write both files into a new directory.",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument("source", help="input report JSON")
     parser.add_argument("destination", type=Path, help="new directory for the public report")
     parser.add_argument(
@@ -243,6 +307,7 @@ def main(argv):
         help="replace every trial's agent stdout and stderr (any report kind) while "
         "preserving assertion output, and record the omission in the report",
     )
+    parser.add_argument("-v", "--verbose", action="store_true", help="show the renderer's output")
     args = parser.parse_args(argv[1:])
     report = load_report(args.source)
     validate_report(report, args.source)
@@ -261,19 +326,20 @@ def main(argv):
         )
     serialized = json.dumps(report, indent=2, ensure_ascii=False) + "\n"
     assert_no_machine_paths(serialized, "report.json")
-    cli = shlex.split(os.environ.get("CONTEXTTEST_CLI", DEFAULT_CLI))
-    if not cli:
-        raise ValueError("CONTEXTTEST_CLI must name a renderer")
+    cli = renderer_command()
     created = make_parents(destination.parent)
     staging = None
     published = False
     try:
         # Stage beside the destination so the final rename stays on one
         # filesystem and publishes both files at once.
-        staging = Path(tempfile.mkdtemp(prefix=".report-draft-", dir=destination.parent))
+        try:
+            staging = Path(tempfile.mkdtemp(prefix=".report-draft-", dir=destination.parent))
+        except PermissionError as exc:
+            raise ValueError(f"cannot write in {destination.parent} (permission denied)") from exc
         target = staging / "report.json"
         target.write_text(serialized, encoding="utf-8")
-        subprocess.run([*cli, "report", str(target)], check=True)
+        render(cli, target, args.verbose)
         for name in ("report.json", "report.html"):
             assert_no_machine_paths((staging / name).read_text(encoding="utf-8"), name)
         staging.rename(destination)
@@ -298,8 +364,13 @@ def make_parents(directory):
         missing.append(current)
         current = current.parent
     missing.reverse()
-    for path in missing:
-        path.mkdir()
+    if not current.is_dir():
+        raise ValueError(f"cannot create {directory}: {current} is not a directory")
+    try:
+        for path in missing:
+            path.mkdir()
+    except PermissionError as exc:
+        raise ValueError(f"cannot write in {Path(exc.filename).parent} (permission denied)") from exc
     return missing
 
 
@@ -388,7 +459,7 @@ def run(argv):
         print("publish_report: the report is nested too deeply to process; nothing was published",
               file=sys.stderr)
         return 1
-    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+    except (ValueError, OSError) as exc:
         print(f"publish_report: {exc}", file=sys.stderr)
         return 1
 
