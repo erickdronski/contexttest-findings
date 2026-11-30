@@ -29,21 +29,43 @@ removed; 2 usage error.
 
 import argparse
 import glob
+import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
+# Every document in the repository can describe what an experiment expects, so
+# every document goes: the README and the other root documents (including ones
+# not written yet), results, docs, assets and workflow files. Only the fixtures,
+# tools/, tests/, LICENSE and Git metadata remain for the agent.
 ANSWER_KEY = [
-    "README.md",
+    "README*",
     "CHANGELOG.md",
     "CORRECTIONS.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "SUPPORT.md",
+    "CODE_OF_CONDUCT.md",
+    "CITATION.cff",
+    "RELEASING.md",
+    "RESULTS*",
+    "index.html",
+    ".nojekyll",
+    "docs",
+    "assets",
     "results",
     ".github",
     "experiments/*/contexttest.json",
     "experiments/*/*.candidate.md",
     "experiments/*/HYPOTHESIS.md",
+    "experiments/README*",
+    "experiments/*/README*",
 ]
+# Anywhere under experiments/ outside a fixture, at any depth, in hidden
+# directories and in any letter case.
+EXPERIMENT_FILE_NAMES = ("contexttest.json", "hypothesis.md")
+EXPERIMENT_FILE_SUFFIXES = (".candidate.md",)
 
 
 class Refusal(Exception):
@@ -89,8 +111,25 @@ def require_linked_worktree(allow_any_worktree=False):
     return root
 
 
+def is_experiment_answer(name):
+    lowered = name.lower()
+    return lowered in EXPERIMENT_FILE_NAMES or lowered.endswith(EXPERIMENT_FILE_SUFFIXES)
+
+
+def nested_experiment_answers():
+    """Answer-key files deeper in experiments/ than the one-level patterns reach."""
+    found = []
+    for directory, subdirectories, files in os.walk("experiments"):
+        depth = len(Path(directory).parts)
+        if depth == 2:
+            subdirectories[:] = [d for d in subdirectories if d != "fixture"]
+        found.extend(Path(directory, name) for name in files if is_experiment_answer(name))
+    return found
+
+
 def answer_key_paths(root):
     paths = [Path(path) for pattern in ANSWER_KEY for path in sorted(glob.glob(pattern))]
+    paths += [path for path in nested_experiment_answers() if path not in paths]
     # Check every parent before deleting anything. glob follows intermediate
     # directory symlinks, while a leaf symlink itself can safely be unlinked.
     for path in paths:

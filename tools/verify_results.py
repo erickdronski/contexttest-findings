@@ -691,8 +691,7 @@ def verify_experiments(root, reports, spec, failures):
         if failures.check(len(treated) == 1, where, f"has {len(treated)} treated variants; expected exactly one"):
             source = str(treated[0].get("source", ""))
             failures.check((directory / source).is_file(), where, f"treated variant source {source!r} is missing")
-            failures.check(fnmatch.fnmatch(source.lower(), "*.candidate.md")
-                           and any(fnmatch.fnmatch(f"experiments/{name}/{source}", p) for p in sanitize.ANSWER_KEY),
+            failures.check(sanitize.is_experiment_answer(Path(source).name) and source.lower().endswith(".candidate.md"),
                            where, f"treated variant source {source!r} is not a *.candidate.md file the sanitizer removes")
         failures.check(bool((config.get("agent") or {}).get("model")), where, "does not pin a model")
         setup = (config.get("setup") or {}).get("commands") or []

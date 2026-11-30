@@ -18,27 +18,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Report export, worktree safety and reproduction-checker tests
+      - name: Unit tests (export, worktree sanitizing and its allow-list, verifier, reproduction checker)
         run: python -m unittest discover -s tests -v
       - name: Published results recompute from their trial rows and the evidence is unchanged
         # Every README figure, summary, p-value and pooled row; the SHA-256 manifest;
         # machine paths; experiment structure; fixtures fail for the right reason.
         run: python tools/verify_results.py
-      - name: The trial working-tree files omit the answer key
-        run: |
-          # The agent works inside a checkout of this repository. If it could
-          # read a candidate instruction file or an assertion, the arm without
-          # instructions would receive the treatment anyway.
-          copy="$(mktemp -d)"
-          git worktree add --detach "$copy" HEAD
-          trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$copy"' EXIT
-          cd "$copy"
-          # A temporary worktree is not under .contexttest/worktrees/, so allow it.
-          python tools/sanitize_worktree.py --allow-any-worktree
-          leaks="$(find . -name '*.candidate.md' -o -name 'contexttest.json' -o -name 'HYPOTHESIS.md' -o -name 'README.md' -o -name 'CHANGELOG.md' -o -name 'CORRECTIONS.md' -o -path './results*')"
-          if [ -n "$leaks" ]; then echo "answer key visible to the agent:"; echo "$leaks"; exit 1; fi
-          ls -d experiments/*/fixture
-          echo "ok: only fixtures remain"
 
   reproduce:
     name: README reproduction block runs end to end with an offline stub agent

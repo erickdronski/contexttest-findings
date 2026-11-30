@@ -28,6 +28,18 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- `tools/sanitize_worktree.py` removed only the README, results, `.github` and
+  one level of experiment files, so a nested or hidden experiment config, a
+  `CLAUDE.candidate.MD`, `RESULTS.md`, `README.rst`, and any future `docs/`,
+  experiment page or root document stayed visible to the agent in both arms.
+  It now removes every root document (including ones not written yet:
+  `CONTRIBUTING.md`, `SECURITY.md`, `SUPPORT.md`, `CODE_OF_CONDUCT.md`,
+  `CITATION.cff`, `RELEASING.md`, `docs/`, `assets/`, Pages files), experiment
+  pages, and answer-key files at any depth under `experiments/` outside a
+  fixture, in any letter case. A test sanitizes a worktree of this repository
+  and fails if anything other than fixtures, `tools/`, `tests/`, `LICENSE` and
+  Git metadata remains; it replaces CI's deny-list shell check.
+
 - A report exported from a different checkout than the one that produced it
   kept the producing checkout's worktree paths (only the current directory's
   repository was scrubbed) and was published with exit 0. The export tool now

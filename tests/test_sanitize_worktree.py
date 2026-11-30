@@ -1,6 +1,8 @@
 """Deletion-safety regressions for tools/sanitize_worktree.py; no agent or network calls."""
 
+import fnmatch
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,11 +19,14 @@ GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM":
 class Repository:
     """A primary checkout with an experiment, and helpers to make worktrees of it."""
 
-    def __init__(self, base):
+    def __init__(self, base, extra=None):
         self.base = Path(base).resolve()
         self.root = self.base / "source"
+        for name, content in (extra or {}).items():
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / name).write_text(content)
         fixture = self.root / "experiments/sample/fixture"
-        fixture.mkdir(parents=True)
+        fixture.mkdir(parents=True, exist_ok=True)
         (fixture / "task.py").write_text("# fixture\n")
         (self.root / "README.md").write_text("answer\n")
         (self.root / "results/sample").mkdir(parents=True)
@@ -170,6 +175,65 @@ class TestSanitizeWorktree(unittest.TestCase):
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertFalse(leaf.exists() or leaf.is_symlink())
         self.assertEqual(external_answer.read_text(), "external evidence")
+
+
+class TestAnswerKeyCoverage(unittest.TestCase):
+    def test_nested_hidden_and_differently_cased_answer_keys_and_all_documents_go(self):
+        answers = {
+            "experiments/group/nested/contexttest.json": "{}",
+            "experiments/.hidden/contexttest.json": "{}",
+            "experiments/sample/CLAUDE.candidate.MD": "answer",
+            "experiments/sample/README.md": "the expected output",
+            "experiments/README.md": "index",
+            "RESULTS.md": "results",
+            "README.rst": "readme",
+            "CORRECTIONS.md": "corrections",
+            "CONTRIBUTING.md": "how to",
+            "docs/methods.md": "the expected output",
+            "assets/figure.svg": "<svg/>",
+            "CITATION.cff": "cff",
+        }
+        kept = {
+            "experiments/sample/fixture/README.md": "part of the task",
+            "experiments/sample/fixture/contexttest.json": "part of the task",
+        }
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Repository(temporary, {**answers, **kept})
+            worktree = repo.harness_worktree()
+            result = sanitize(worktree)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for name in answers:
+                self.assertFalse((worktree / name).exists(), name)
+            for name in kept:
+                self.assertTrue((worktree / name).is_file(), name)
+
+    def test_a_sanitized_worktree_of_this_repository_holds_only_fixtures_tools_and_tests(self):
+        # An allow-list: any new document that survives sanitizing fails here,
+        # because an agent in either arm could read it.
+        allowed = ("experiments/*/fixture/*", "tools/*", "tests/*", "LICENSE", ".gitignore",
+                   ".gitattributes", ".git", "CLAUDE.md")
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            source = base / "source"
+            shutil.copytree(ROOT, source, ignore=shutil.ignore_patterns(
+                ".git", ".contexttest", "__pycache__", "node_modules", ".report-draft-*"))
+            repo = Repository.__new__(Repository)
+            repo.base, repo.root = base, source
+            repo.git("init", "-q")
+            repo.git("add", "-A")
+            repo.git("-c", "user.name=Test", "-c", "user.email=test@localhost",
+                     "-c", "commit.gpgsign=false", "commit", "-q", "-m", "snapshot")
+            worktree = repo.harness_worktree()
+            (worktree / "CLAUDE.md").write_text("treatment placed by the harness\n")
+            result = sanitize(worktree)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            visible = sorted(
+                path.relative_to(worktree).as_posix()
+                for path in worktree.rglob("*") if path.is_file() or path.name == ".git"
+            )
+            leaks = [path for path in visible if not any(fnmatch.fnmatch(path, pattern) for pattern in allowed)]
+            self.assertEqual(leaks, [], "visible to the agent after sanitizing")
+            self.assertTrue(any(path.startswith("experiments/currency-format/fixture/") for path in visible))
 
 
 if __name__ == "__main__":
