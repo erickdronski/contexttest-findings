@@ -67,6 +67,16 @@ recorded in `CORRECTIONS.md`.
 
 ### Changed
 
+- The README states three limits of the method it did not state before: the
+  second runs of `currency-format` and `currency-format-redundant` were added
+  after the first results and are not in the pre-registered design (so the
+  pooled p-values describe ten pairs rather than test a plan); a control agent
+  could reach the treated arm's instruction file in the sibling worktree (two
+  October Codex control agents listed it, none opened it); and timings include
+  contention from two concurrent trials. It also names the part of the Codex
+  prediction that failed (untreated Codex mostly wrote a bare `12.50`, not a
+  symbol-prefixed price).
+
 - A refused export now names the offending path, with the user name masked
   (`'/Users/a***'`), instead of only saying that one exists.
 

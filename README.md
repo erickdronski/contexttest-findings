@@ -116,7 +116,11 @@ Without the rule, eight of the ten Claude Code attempts produced `$12.50`,
 one produced a bare `12.50`, and one passed the exact house-format checks.
 The original write-up miscounted the dollar-prefixed answers. The reported
 success count stays at 1/10. All ten rule-arm attempts passed. Codex went
-from 0/5 to 5/5 with the same rule in `AGENTS.md`. [Claude run 1](results/currency-format/2026-10-06/run-1/report.json) · [Claude run 2](results/currency-format/2026-10-06/run-2/report.json)
+from 0/5 to 5/5 with the same rule in `AGENTS.md`. Part of the Codex
+prediction failed: its hypothesis expected Codex without the rule to write a
+symbol-prefixed price, but across the three rounds the untreated arm wrote a
+bare `12.50` in 13 of 15 attempts and `$12.50` in 2. The predicted gap held;
+the predicted mechanism did not. [Claude run 1](results/currency-format/2026-10-06/run-1/report.json) · [Claude run 2](results/currency-format/2026-10-06/run-2/report.json)
 
 Reported cost and duration were also lower in the treated Claude Code arm.
 These are descriptive results from this small sample:
@@ -175,6 +179,28 @@ The October scope rule showed little benefit on these two tasks.
 - **Small samples.** Five to ten paired attempts per experiment. The paired
   test makes no assumption about the size of the effect, and the p-values above
   are exact, but a real 10–20% effect would be invisible at this scale.
+- **The second currency runs were not pre-registered.** The hypotheses specify
+  five paired attempts. `currency-format` and `currency-format-redundant` were
+  each run a second time the same evening, after their first runs had finished
+  (both first runs: 80 points, p = 0.125), and the two runs were pooled. Read the
+  pooled p = 0.004 and p = 0.016 as descriptions of ten pairs, not as planned
+  tests. Each run met its pre-registered bar on its own: 80 and 100 points
+  against a bar of 60 for `currency-format`, 80 and 60 against a bar of 40 for
+  `currency-format-redundant`.
+- **A control agent could reach the treated arm's instruction file.** The
+  answer key is removed from each worktree, not from reach. Both arms'
+  worktrees sit side by side under `.contexttest/worktrees/<run>/`, and the
+  primary checkout, which holds every candidate file, is four directories above
+  them. Codex's `workspace-write` sandbox restricts writes, not reads. In the
+  October Codex run all five control agents searched the parent directory for
+  `AGENTS.md` and two listed the treated arm's file; their transcripts show that
+  none opened it. The November Codex transcripts are not published, and the
+  Claude Code transcripts record only the final answer and any denied commands,
+  so the same check cannot be made there. Reading the treated file could only
+  raise a control arm's pass rate; the untreated arms passed 1 of 10
+  (`currency-format`) and 0 of 15 (Codex, three rounds).
+- **Timings are descriptive.** Every experiment ran two trials at a time
+  (`"concurrency": 2`), so durations include contention between trials.
 - **Claude Code shell commands were denied.** The October trials used `acceptEdits`
   in non-interactive mode: Claude Code could read and edit, but could not run
   its own shell-based tests. Both Claude Code arms had the same restriction.
@@ -207,6 +233,7 @@ The October scope rule showed little benefit on these two tasks.
 - **Repeated runs are pooled, not merged.** The two currency experiments were
   run twice; `contexttest aggregate` pools them while keeping pairs inside their
   own run, so disagreement between runs stays visible in the pooled report.
+  The second runs were not in the pre-registered design (see the limits above).
 - **November report export.** All 20 November Codex processes exited successfully with
   generated tokens. Before publication, each trial's assertions, pairing,
   changed files, and timing were checked against the original run. The public
