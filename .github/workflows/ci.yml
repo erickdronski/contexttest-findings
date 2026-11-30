@@ -75,7 +75,22 @@ jobs:
           trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$copy"' EXIT
           cd "$copy"
           python tools/sanitize_worktree.py
-          leaks="$(find . -name '*.candidate.md' -o -name 'contexttest.json' -o -name 'HYPOTHESIS.md' -o -name 'README.md' -o -path './results*')"
+          leaks="$(find . -name '*.candidate.md' -o -name 'contexttest.json' -o -name 'HYPOTHESIS.md' -o -name 'README.md' -o -name 'CHANGELOG.md' -o -path './results*')"
           if [ -n "$leaks" ]; then echo "answer key visible to the agent:"; echo "$leaks"; exit 1; fi
           ls -d experiments/*/fixture
           echo "ok: only fixtures remain"
+
+  reproduce:
+    name: README reproduction block runs end to end with an offline stub agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run the "Reproduce it" block (real clones and harness; stub instead of a model)
+        run: python tools/check_reproduce_block.py

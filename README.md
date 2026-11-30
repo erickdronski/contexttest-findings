@@ -221,21 +221,41 @@ The October scope rule showed little benefit on these two tasks.
 
 ## Reproduce it
 
-Use a fresh checkout of the original fixture and the pinned harness containing
-the Claude memory fix. The example repeats the November 24 currency test with a
-signed-in Codex CLI. `doctor` inspects instruction delivery. The final command
-starts ten live trials, five per arm.
+Use a fresh checkout of the original fixture and the released harness that
+contains the Claude memory fix. The example repeats the November 24
+currency test with a signed-in Codex CLI. The November 24 run used harness
+commit `2669569`, a release candidate that GitHub keeps only as a pull-request
+head, so `git clone` does not fetch it. Tag `v0.3.2` (commit `9f7c6f1`) has the
+same source tree, `e63cb0a173334579786bb661cbf0628bc3fed47a`; the block checks
+out the tag's commit and stops if the tree differs.
 
+It needs macOS or Linux, Git, Node.js 20.11 or later, `python3` on `PATH`, and
+a Codex CLI signed in with access to `gpt-6-astra`. On Windows, clone with
+`git clone -c core.autocrlf=false`, or the instruction file's bytes change.
+`doctor` checks the setup and starts no trial. `run` starts ten live trials,
+five per arm, and writes `report.json` and `report.html` under
+`findings/.contexttest/reports/<run id>/`. The block runs in a subshell that
+stops at the first failing command.
+
+<!-- reproduce:start: tools/check_reproduce_block.py runs this block in CI with an offline stub agent -->
 ```bash
-git clone https://github.com/erickdronski/contexttest.git contexttest-harness
-git -C contexttest-harness checkout --detach 2669569652a81d5a4ff636be4270d456e703937b
+(
+  set -euo pipefail
+  git clone https://github.com/erickdronski/contexttest.git harness
+  # Tag v0.3.2. The November 24 release candidate has the same tree.
+  git -C harness checkout --detach 9f7c6f1061b6e6114f732807f11c5adb3c9b113f
+  test "$(git -C harness rev-parse 'HEAD^{tree}')" = \
+    e63cb0a173334579786bb661cbf0628bc3fed47a
 
-git clone https://github.com/erickdronski/contexttest-findings.git contexttest-fixture
-cd contexttest-fixture
-git checkout --detach af742fce8090abdc83be08bfacc0a1cb41e7ee0a
-node ../contexttest-harness/src/cli.mjs doctor --config experiments/currency-format-codex/contexttest.json
-node ../contexttest-harness/src/cli.mjs run --config experiments/currency-format-codex/contexttest.json
+  git clone https://github.com/erickdronski/contexttest-findings.git findings
+  cd findings
+  git checkout --detach af742fce8090abdc83be08bfacc0a1cb41e7ee0a
+  config=experiments/currency-format-codex/contexttest.json
+  node ../harness/src/cli.mjs doctor --config "$config"
+  node ../harness/src/cli.mjs run --config "$config"
+)
 ```
+<!-- reproduce:end -->
 
 For the full five-experiment design, run `currency-format` and
 `currency-format-redundant` twice each, then run `currency-format-codex`,

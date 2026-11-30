@@ -23,6 +23,7 @@ from pathlib import Path
 
 ANSWER_KEY = [
     "README.md",
+    "CHANGELOG.md",
     "results",
     ".github",
     "experiments/*/contexttest.json",

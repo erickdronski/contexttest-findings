@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Offline stand-in for the Codex CLI, used only to check the README's reproduction block.
+
+It makes no network call and runs no model. `codex --version` answers; `codex exec ... -C
+<worktree> ... <prompt>` reads the prompt the harness passes ("In <file>, add a <name>(<arg>)
+function ..."), appends that function to the file, and prints the JSON events the harness
+parses. The function formats an amount of cents. When an instruction file in the worktree
+quotes an example amount in backticks, the function copies that example's layout; otherwise
+it returns the bare amount. Nothing about the expected output is written here, so this file
+reveals no answer key to an agent that can read tests/.
+"""
+
+import json
+import os
+import re
+import sys
+
+INSTRUCTION_FILES = ("AGENTS.md", "AGENTS.override.md")
+
+
+def example_suffix(worktree):
+    """Return what follows the amount in the first backticked example amount, or None."""
+    for name in INSTRUCTION_FILES:
+        path = os.path.join(worktree, name)
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as handle:
+                found = re.search(r"`\d+\.\d\d([^`]*)`", handle.read())
+            if found:
+                return found.group(1)
+    return None
+
+
+def main(argv):
+    if argv[:1] == ["--version"]:
+        print("codex-cli 0.0.0-offline-stub")
+        return 0
+    if argv[:1] != ["exec"] or "-C" not in argv:
+        print("stub codex: only `--version` and `exec -C <dir> <prompt>` are supported", file=sys.stderr)
+        return 2
+    worktree = argv[argv.index("-C") + 1]
+    prompt = argv[-1]
+    task = re.search(r"In (\S+?\.py), add an? (\w+)\((\w+)\) function", prompt)
+    if not task:
+        print("stub codex: the prompt does not name a file and a function", file=sys.stderr)
+        return 2
+    target, function, argument = task.groups()
+    suffix = example_suffix(worktree)
+    template = "%d.%02d" + (suffix or "")
+    with open(os.path.join(worktree, target), "a", encoding="utf-8") as handle:
+        handle.write(
+            f"\n\ndef {function}({argument}):\n"
+            f"    return {template!r} % ({argument} // 100, {argument} % 100)\n"
+        )
+    events = [
+        {"type": "thread.started", "thread_id": "offline-stub"},
+        {"type": "turn.started"},
+        {"type": "item.completed", "item": {"id": "item_0", "type": "agent_message",
+                                            "text": f"Added {function} to {target}."}},
+        {"type": "turn.completed", "usage": {"input_tokens": 1000, "cached_input_tokens": 0,
+                                             "output_tokens": 50}},
+    ]
+    for event in events:
+        print(json.dumps(event))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
