@@ -1,0 +1,53 @@
+name: Propose an experiment
+description: A rule to test, a task that could tell the two arms apart, and what would count as the rule working.
+title: "Experiment: "
+labels: [experiment-proposal]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        A good experiment isolates one rule and says in advance, as a number, what would count as the rule
+        working. Null results are published like any other. Guide:
+        https://github.com/erickdronski/contexttest-findings/blob/main/docs/guides/propose-an-experiment.md
+  - type: textarea
+    id: rule
+    attributes:
+      label: The rule, word for word
+      description: Exactly what would go in the instruction file.
+      render: markdown
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and instruction file
+      placeholder: "Claude Code, CLAUDE.md"
+    validations:
+      required: true
+  - type: textarea
+    id: task
+    attributes:
+      label: The task prompt, word for word
+      description: What the agent is asked to do. Keep it to one small change if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: grading
+    attributes:
+      label: How it is graded
+      description: The tests the agent can read, and any check it must not see.
+    validations:
+      required: true
+  - type: input
+    id: bar
+    attributes:
+      label: What counts as the rule working
+      placeholder: "with-rule success at least 40 percentage points higher, over five pairs"
+    validations:
+      required: true
+  - type: textarea
+    id: prediction
+    attributes:
+      label: Your prediction, and why this task can tell the arms apart
+    validations:
+      required: true

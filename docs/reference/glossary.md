@@ -5,7 +5,7 @@ One name for each thing, used the same way in every document here.
 **Answer key.** Anything in the repository that tells an agent what an
 experiment expects: candidate files, configs (with their hidden checks),
 hypotheses, results and documentation. Removed from each trial worktree by
-[sanitizing](#sanitizing).
+sanitizing (below).
 
 **Arm.** One of the two conditions of an experiment: *without the rule* (no
 instruction file) or *with the rule* (the candidate file in place). The reports

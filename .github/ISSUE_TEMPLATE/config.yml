@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A published report exposes something private
+    url: https://github.com/erickdronski/contexttest-findings/security/advisories/new
+    about: Report it privately, not in a public issue. See SECURITY.md.
+  - name: A question or bug about ContextTest, the harness
+    url: https://github.com/erickdronski/contexttest/issues
+    about: The harness that runs these experiments lives in its own repository.

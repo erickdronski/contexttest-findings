@@ -1,0 +1,25 @@
+name: Report an error in a published result
+description: A claim, number or link that the data does not support. Confirmed errors are recorded in CORRECTIONS.md.
+title: "Error: "
+labels: [correction]
+body:
+  - type: textarea
+    id: claim
+    attributes:
+      label: The claim, quoted
+      description: Include the file and line, or the release, where it appears.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: What the data shows instead
+      description: The report file and field, or the command you ran and its output.
+    validations:
+      required: true
+  - type: textarea
+    id: wording
+    attributes:
+      label: Suggested correction
+    validations:
+      required: false

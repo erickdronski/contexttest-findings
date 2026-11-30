@@ -1,0 +1,51 @@
+name: Submit a replication
+description: You re-ran a published experiment. Report what you used and what you found, whether it agrees or not.
+title: "Replication: "
+labels: [replication]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Export your report with tools/publish_report.py and review it for private data before linking it.
+        Guide: https://github.com/erickdronski/contexttest-findings/blob/main/docs/guides/replicate-an-experiment.md
+  - type: input
+    id: experiment
+    attributes:
+      label: Experiment
+      placeholder: currency-format-codex
+    validations:
+      required: true
+  - type: input
+    id: commits
+    attributes:
+      label: Fixture commit and harness tag or commit
+      placeholder: "af742fce8090abdc83be08bfacc0a1cb41e7ee0a, ContextTest v0.3.2"
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent CLI version and model
+      placeholder: "codex-cli 0.156.1, gpt-6-astra"
+    validations:
+      required: true
+  - type: input
+    id: counts
+    attributes:
+      label: Successes without and with the rule
+      placeholder: "0/5 without, 5/5 with"
+    validations:
+      required: true
+  - type: input
+    id: report
+    attributes:
+      label: Link to your exported report.json
+    validations:
+      required: true
+  - type: textarea
+    id: differences
+    attributes:
+      label: Anything that differed from the published run
+      description: Operating system, CLI version, configuration digest, batches that failed before the model ran.
+    validations:
+      required: true

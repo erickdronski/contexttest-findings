@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use these results, cite the release you read, so the numbers you quote stay fixed."
+title: "contexttest-findings: controlled experiments on coding-agent instruction files"
+abstract: "Pre-registered paired experiments on whether a rule in CLAUDE.md or AGENTS.md changes what Claude Code and Codex write, with every report, a failed prediction and a retraction published."
+type: dataset
+authors:
+  - family-names: Dronski
+    given-names: Erick
+repository-code: "https://github.com/erickdronski/contexttest-findings"
+url: "https://github.com/erickdronski/contexttest-findings"
+license: MIT
+version: "results-2026-11-24-codex"
+date-released: "2026-11-24"
+keywords:
+  - coding agents
+  - AGENTS.md
+  - CLAUDE.md
+  - evaluation
+  - preregistration
+  - replication
