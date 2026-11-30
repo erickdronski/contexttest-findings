@@ -74,7 +74,7 @@ class Refusal(Exception):
 
 def git(*args):
     try:
-        result = subprocess.run(["git", *args], capture_output=True, text=True)
+        result = subprocess.run(["git", *args], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
         raise Refusal("git was not found on PATH; refusing to delete files") from exc
     if result.returncode != 0:

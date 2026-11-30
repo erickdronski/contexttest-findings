@@ -224,7 +224,7 @@ class TestBadInput(unittest.TestCase):
         result = subprocess.run(
             [sys.executable, str(TOOL), str(source), str(destination)],
             cwd=ROOT, capture_output=True, text=True,
-            env={**os.environ, "CONTEXTTEST_CLI": "false"},
+            env={**os.environ, "CONTEXTTEST_CLI": "false"}, check=False,
         )
         self.assertFalse(destination.exists())
         return result
@@ -333,7 +333,7 @@ class TestInterruptedExport(unittest.TestCase):
     def test_staging_directories_are_ignored_by_git(self):
         ignored = subprocess.run(
             ["git", "check-ignore", "-q", "results/x/2026-12-01/.report-draft-abc123/report.json"],
-            cwd=ROOT,
+            cwd=ROOT, check=False,
         )
         self.assertEqual(ignored.returncode, 0)
 
@@ -352,7 +352,7 @@ class TestMessages(unittest.TestCase):
         environment = {**os.environ, "CONTEXTTEST_CLI": renderer, **(env or {})}
         return subprocess.run(
             [sys.executable, str(TOOL), str(self.source), str(destination or self.dir / "out")],
-            cwd=cwd, capture_output=True, text=True, env=environment,
+            cwd=cwd, capture_output=True, text=True, env=environment, check=False,
         )
 
     def assert_message(self, result, expected, status=1):
@@ -397,7 +397,7 @@ class TestMessages(unittest.TestCase):
         self.assert_message(self.run_tool(destination=locked / "run-1"), "(permission denied)")
 
     def test_help_names_the_environment_network_use_and_exit_status(self):
-        result = subprocess.run([sys.executable, str(TOOL), "--help"], capture_output=True, text=True)
+        result = subprocess.run([sys.executable, str(TOOL), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(result.returncode, 0)
         for text in ("CONTEXTTEST_CLI", "npx downloads", "Git top level of the current directory",
                      "exit status:", "130  interrupted"):
@@ -486,18 +486,17 @@ class TestScrubber(unittest.TestCase):
 
     def test_escaped_quote_after_a_worktree_path_survives_inside_embedded_json(self):
         # Six October Claude Code transcripts stopped parsing here.
-        line = json.dumps({"command": 'cd "%s" && python3 -m unittest' % self.TRIAL})
+        line = json.dumps({"command": f'cd "{self.TRIAL}" && python3 -m unittest'})
         self.assertEqual(json.loads(self.scrub(line))["command"], 'cd "<worktree>" && python3 -m unittest')
 
     def test_punctuation_after_a_path_is_kept(self):
-        text = "not a git repository: %s: stopping. Looked in (%s), then %s; done. In %s." % (
-            (self.TRIAL,) * 4
-        )
+        trial = self.TRIAL
+        text = f"not a git repository: {trial}: stopping. Looked in ({trial}), then {trial}; done. In {trial}."
         self.assertEqual(
             self.scrub(text),
             "not a git repository: <worktree>: stopping. Looked in (<worktree>), then <worktree>; done. In <worktree>.",
         )
-        self.assertEqual(self.scrub("cd %s." % self.ROOT), "cd <repo>.")
+        self.assertEqual(self.scrub(f"cd {self.ROOT}."), "cd <repo>.")
 
     def test_a_longer_path_that_starts_like_the_repository_is_not_rewritten(self):
         text = "%s-backup/x.py and %s.old/notes.txt and %s/experiments/x.py" % ((self.ROOT,) * 3)
@@ -533,15 +532,14 @@ class TestScrubber(unittest.TestCase):
     def test_repository_paths_too_short_to_replace_safely_are_refused(self):
         # "/app" would otherwise turn "web-app" and "/application" into placeholders.
         for root in ("/", "/app", "/w"):
-            with self.subTest(root=root):
-                with self.assertRaisesRegex(ValueError, "too short to replace safely"):
-                    publisher.scrubber(root, self.HOME)
+            with self.subTest(root=root), self.assertRaisesRegex(ValueError, "too short to replace safely"):
+                publisher.scrubber(root, self.HOME)
 
     def test_a_home_too_short_to_identify_anyone_is_left_alone(self):
         for home in ("/", ""):
             with self.subTest(home=home):
                 scrub = publisher.scrubber(self.ROOT, home)
-                self.assertEqual(scrub("see /usr/bin and %s/x" % self.ROOT), "see /usr/bin and <repo>/x")
+                self.assertEqual(scrub(f"see /usr/bin and {self.ROOT}/x"), "see /usr/bin and <repo>/x")
 
 
 if __name__ == "__main__":

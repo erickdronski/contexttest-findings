@@ -125,9 +125,8 @@ class TestVerifyResults(unittest.TestCase):
     def test_template_expressions_cannot_reach_python(self):
         names = {"x": 1}
         for expression in ("__import__('os')", "x.real", "open('f')", "[1][0]", "(lambda: 1)()"):
-            with self.subTest(expression=expression):
-                with self.assertRaises(ValueError):
-                    verifier.evaluate(expression, names)
+            with self.subTest(expression=expression), self.assertRaises(ValueError):
+                verifier.evaluate(expression, names)
 
     def test_list_claims_shows_each_rendered_figure(self):
         status, output = verify(self.root, "--list-claims")
@@ -138,7 +137,7 @@ class TestVerifyResults(unittest.TestCase):
         manifest = self.root / "results/SHA256SUMS"
         before = manifest.read_text(encoding="utf-8").splitlines()
         shutil.copytree(self.root / "results/scope-discipline/2026-10-06", self.root / "results/scope-discipline/2026-12-01")
-        status, output = verify(self.root, "--write-manifest")
+        _, output = verify(self.root, "--write-manifest")
         after = manifest.read_text(encoding="utf-8").splitlines()
         self.assertEqual(after[: len(before)], before)
         self.assertEqual(len(after), len(before) + 2)

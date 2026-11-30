@@ -59,7 +59,7 @@ class Repository:
 
 
 def sanitize(cwd, *flags):
-    return subprocess.run([*SANITIZE, *flags], cwd=cwd, env=GIT_ENV, capture_output=True, text=True)
+    return subprocess.run([*SANITIZE, *flags], cwd=cwd, env=GIT_ENV, capture_output=True, text=True, check=False)
 
 
 class TestSanitizeWorktree(unittest.TestCase):

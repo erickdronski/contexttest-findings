@@ -40,15 +40,13 @@ class TestExtractBlock(unittest.TestCase):
 
     def test_refuses_missing_or_repeated_markers(self):
         for text in ("no markers\n" + BLOCK, readme(BLOCK) + readme(BLOCK)):
-            with self.subTest(text=text[:20]):
-                with self.assertRaisesRegex(checker.CheckError, "exactly one"):
-                    checker.extract_block(text)
+            with self.subTest(text=text[:20]), self.assertRaisesRegex(checker.CheckError, "exactly one"):
+                checker.extract_block(text)
 
     def test_refuses_zero_or_two_blocks_between_markers(self):
         for body in ("no block\n", BLOCK + BLOCK):
-            with self.subTest(body=body[:10]):
-                with self.assertRaisesRegex(checker.CheckError, "expected one"):
-                    checker.extract_block(readme(body))
+            with self.subTest(body=body[:10]), self.assertRaisesRegex(checker.CheckError, "expected one"):
+                checker.extract_block(readme(body))
 
     def test_refuses_a_block_that_carries_on_after_a_failure(self):
         with self.assertRaisesRegex(checker.CheckError, "set -euo pipefail"):
@@ -100,9 +98,10 @@ class TestStubAgent(unittest.TestCase):
                 check=True,
             )
             events = [json.loads(line) for line in result.stdout.splitlines()]
-            namespace = {}
-            exec(target.read_text(encoding="utf-8"), namespace)
-            return namespace["render"](1250), events
+            spec = importlib.util.spec_from_file_location("prices", target)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module.render(1250), events
 
     def test_without_instructions_the_stub_writes_the_bare_amount(self):
         value, events = self.run_stub()

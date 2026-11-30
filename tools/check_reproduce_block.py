@@ -88,7 +88,7 @@ def run_block(block, workdir, timeout):
             env=env,
             capture_output=True,
             text=True,
-            timeout=timeout,
+            timeout=timeout, check=False,
         )
     except subprocess.TimeoutExpired as exc:
         raise CheckError(f"the block did not finish within {timeout} seconds") from exc

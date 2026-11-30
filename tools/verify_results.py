@@ -91,11 +91,12 @@ MANIFEST_PATTERNS = (
     "experiments/*/*.candidate.md",
     "experiments/*/fixture/**",
 )
-NUMBER_WORDS = ("zero one two three four five six seven eight nine ten eleven twelve "
-                "thirteen fourteen fifteen sixteen seventeen eighteen nineteen").split()
-TENS_WORDS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
-MONTHS = ("January February March April May June July August September October "
-          "November December").split()
+NUMBER_WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+                "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+                "eighteen", "nineteen")
+TENS_WORDS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September",
+          "October", "November", "December")
 
 
 def load_tool(name):
@@ -395,7 +396,8 @@ class ClaimContext:
 
     def functions(self):
         R = self.report
-        summary = lambda key, arm, field: R(key).arm(arm)["summary"][field]  # noqa: E731
+        def summary(key, arm, name):
+            return R(key).arm(arm)["summary"][name]
 
         def trials_of(pattern, arm=None):
             return [t for r in self.runs(pattern) for t in r.trials(arm)]
@@ -585,7 +587,8 @@ def verify_claims(root, reports, spec, failures, listing=None):
         for template in claims.get("checked") or []:
             try:
                 rendered, spans = render(template, names)
-            except Exception as exc:  # a broken template is a failure, not a crash
+            except (ArithmeticError, AttributeError, LookupError, TypeError, ValueError) as exc:
+                # A template that cannot be computed is a failure, not a crash.
                 failures.check(False, name, f"claim {template!r} cannot be computed ({exc})")
                 continue
             if listing is not None:
@@ -707,7 +710,7 @@ def verify_experiments(root, reports, spec, failures):
                 failures.check(False, Path(source).relative_to(root).as_posix(), f"does not compile ({exc.msg})")
         result = subprocess.run(
             [sys.executable, "-B", "-m", "unittest", "discover", "-s", fixture, "-t", fixture],
-            capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+            capture_output=True, text=True, env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, check=False,
         )
         failures.check(result.returncode != 0, relative, "tests pass before any change; the task would be a no-op")
         expected = expected_failures.get(relative)
@@ -824,7 +827,7 @@ def verify_fixed_point(root, reports, renderer, failures):
             destination = Path(scratch) / "out"
             result = subprocess.run(
                 [sys.executable, str(TOOLS / "publish_report.py"), report.path, str(destination)],
-                cwd=root, capture_output=True, text=True, env={**os.environ, "CONTEXTTEST_CLI": renderer},
+                cwd=root, capture_output=True, text=True, env={**os.environ, "CONTEXTTEST_CLI": renderer}, check=False,
             )
             if not failures.check(result.returncode == 0, report.path,
                                   f"re-export failed: {result.stderr.strip().splitlines()[-1:] or result.returncode}"):

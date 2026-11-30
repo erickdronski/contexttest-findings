@@ -45,7 +45,7 @@ OMITTED = "[Agent transcript omitted from public export]"
 def repository_root():
     """The Git top level of the current directory: the paths that become <repo>."""
     try:
-        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        out = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
         raise ValueError("git was not found on PATH") from exc
     if out.returncode != 0:
@@ -71,7 +71,7 @@ def renderer_command():
 def render(cli, target, verbose=False):
     """Run `<cli> report <target>`; its output is shown only on failure or with --verbose."""
     try:
-        result = subprocess.run([*cli, "report", str(target)], capture_output=True, text=True)
+        result = subprocess.run([*cli, "report", str(target)], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
         raise ValueError(f"renderer not found: {cli[0]} (check CONTEXTTEST_CLI)") from exc
     except PermissionError as exc:
