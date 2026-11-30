@@ -196,6 +196,195 @@
           "why": "a command name"
         }
       ]
+    },
+    "docs/methods.md": {
+      "let": {
+        "O": "currency-format-codex/2026-10-06",
+        "N20": "currency-format-codex/2026-11-20",
+        "N24": "currency-format-codex/2026-11-24",
+        "C1": "currency-format/2026-10-06/run-1",
+        "C2": "currency-format/2026-10-06/run-2",
+        "S": "scope-discipline/2026-10-06",
+        "SO": "scope-discipline-open/2026-10-06",
+        "OCT": "*/2026-10-06*",
+        "ALL": "*",
+        "CF": "currency-format/2026-10-06/run-*",
+        "CURRENCY": "currency-format*"
+      },
+      "checked": [
+        "(`\"concurrency\": {same_fact(ALL, 'experiment.concurrency')}` in its\nconfig)",
+        "All {word(claude(OCT))} October Claude Code trials ran on ContextTest {versions(CF)}, before that change",
+        "`{commit(C1, 7)}`",
+        "run `{run_id(C1)}`, started at {started(C1)} UTC the same day",
+        "the smallest possible p is {agree(p(O), p(C2))} (every pair favouring one\narm)",
+        "The currency rule is {instruction_bytes(C1)} bytes, about {about(expected_tokens(C1), 1)} tokens",
+        "the {instruction_bytes(S)}-byte scope rule added {delivered_tokens(S)} and {round(delivered_tokens(SO))} input tokens per request",
+        "all {passes(CURRENCY, 1)} treated currency attempts produced\nthe specified format",
+        "(for `currency-format`, run\n`{run_id(C1)}` and then run `{run_id(C2)}`)",
+        "Claude Code {agent_version(C1)} with `{model(C1)}`, and Codex CLI {agent_version(O)} with `{model(O)}`."
+      ],
+      "unchecked": [
+        {
+          "text": "docs/REPORTS.md at v0.3.2",
+          "why": "the harness tag whose report format the link shows"
+        },
+        {
+          "text": "ContextTest\n  0.3.1 runs isolated",
+          "why": "the harness release that added the memory fix; linked to its changelog"
+        },
+        {
+          "text": "at 21:09:20 UTC on 6 October 2026",
+          "why": "the commit time of af742fc; the code block below prints it with git show"
+        },
+        {
+          "text": "z = 1.96",
+          "why": "the harness's constant for the Wilson interval"
+        },
+        {
+          "text": "p ≤ 0.05",
+          "why": "a threshold of the harness's evidence labels"
+        },
+        {
+          "text": "p ≤ 0.01",
+          "why": "a threshold of the harness's evidence labels"
+        },
+        {
+          "text": "an\n  effect of 10 to 20 percentage points",
+          "why": "an illustrative effect size, not a measurement"
+        },
+        {
+          "text": "`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`",
+          "why": "an environment variable setting"
+        },
+        {
+          "text": "`python3 tools/sanitize_worktree.py`",
+          "why": "a command"
+        },
+        {
+          "text": "**95% interval**",
+          "why": "the interval's confidence level"
+        },
+        {
+          "text": "capped at 1",
+          "why": "the largest a p-value can be"
+        }
+      ]
+    },
+    "docs/run-log.md": {
+      "let": {
+        "O": "currency-format-codex/2026-10-06",
+        "N20": "currency-format-codex/2026-11-20",
+        "N24": "currency-format-codex/2026-11-24",
+        "C1": "currency-format/2026-10-06/run-1",
+        "C2": "currency-format/2026-10-06/run-2",
+        "S": "scope-discipline/2026-10-06",
+        "SO": "scope-discipline-open/2026-10-06",
+        "OCT": "*/2026-10-06*",
+        "ALL": "*",
+        "CF": "currency-format/2026-10-06/run-*",
+        "CURRENCY": "currency-format*"
+      },
+      "checked": [
+        "The\n{word(claude(OCT))} October Claude Code trials therefore keep their ContextTest {versions(CF)} label"
+      ],
+      "unchecked": [
+        {
+          "text": "| 2026-10-06 | A canary",
+          "why": "a record that is not published; the section says so"
+        },
+        {
+          "text": "| 2026-11-20 | `currency-format`, to re-run",
+          "why": "a record that is not published; the section says so"
+        },
+        {
+          "text": "| 2026-11-20 | The same batch, retried",
+          "why": "a record that is not published; the section says so"
+        },
+        {
+          "text": "| 2026-11-24 | The same batch again",
+          "why": "a record that is not published; the section says so"
+        },
+        {
+          "text": "| 2026-11-24 | Pooling that failed batch",
+          "why": "a record that is not published; the section says so"
+        },
+        {
+          "text": "Claude Code 2.1.272",
+          "why": "the CLI version of the October runs, named for the unpublished batches as their records state"
+        },
+        {
+          "text": "`claude-opus-5`",
+          "why": "the model pinned in every Claude Code config"
+        },
+        {
+          "text": "ContextTest 0.3.1",
+          "why": "the harness release of the unpublished batches"
+        },
+        {
+          "text": "ContextTest v0.3.2",
+          "why": "the harness release asked to pool the failed batch"
+        },
+        {
+          "text": "ContextTest 0.3.2",
+          "why": "the harness release asked to pool the failed batch"
+        },
+        {
+          "text": "HTTP 429",
+          "why": "a record that is not published; the section says so"
+        }
+      ]
+    },
+    "docs/guides/replicate-an-experiment.md": {
+      "let": {
+        "O": "currency-format-codex/2026-10-06",
+        "N20": "currency-format-codex/2026-11-20",
+        "N24": "currency-format-codex/2026-11-24",
+        "C1": "currency-format/2026-10-06/run-1",
+        "C2": "currency-format/2026-10-06/run-2",
+        "S": "scope-discipline/2026-10-06",
+        "SO": "scope-discipline-open/2026-10-06",
+        "OCT": "*/2026-10-06*",
+        "ALL": "*",
+        "CF": "currency-format/2026-10-06/run-*",
+        "CURRENCY": "currency-format*"
+      },
+      "checked": [
+        "access to `{model(O)}`. The published\n  runs used Codex CLI {agent_version(N24)}.",
+        "access to `{model(C1)}`.\n  The published runs used Claude Code {agent_version(C1)}.",
+        "repeats the November {day(N24)}\n`currency-format-codex` round",
+        "the registration commit `{commit(N24, 7)}`",
+        "The {word(claude(OCT))} October Claude Code trials reported **${fixed(total(OCT, 'usage.costUsd'), 2)}** in total, from ${fixed(lowest(OCT, 'usage.costUsd'), 2)} to\n${fixed(highest(OCT, 'usage.costUsd'), 2)} per trial. The {word(trials(O))} October Codex trials"
+      ],
+      "unchecked": [
+        {
+          "text": "Node.js 20.11",
+          "why": "the harness's engines field in package.json at v0.3.2"
+        },
+        {
+          "text": "tag `v0.3.2`",
+          "why": "harness tag; tools/check_reproduce_block.py checks it out in CI"
+        },
+        {
+          "text": "ContextTest v0.3.2 or later",
+          "why": "harness release advice"
+        },
+        {
+          "text": "from v0.3.1",
+          "why": "the harness release that added the memory fix"
+        },
+        {
+          "text": "(v0.3.0)",
+          "why": "the harness version every October report records"
+        },
+        {
+          "text": "`python3`",
+          "why": "a command name"
+        },
+        {
+          "text": "`variants[1].instructions.digest`",
+          "why": "a field path; index 1 is the arm with the rule"
+        }
+      ]
     }
   }
 }

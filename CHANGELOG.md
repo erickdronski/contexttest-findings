@@ -143,6 +143,8 @@ recorded in `CORRECTIONS.md`.
   `--help` documents `CONTEXTTEST_CLI` (and how to quote a path with spaces),
   the default renderer download, the working-directory rule and the exit
   statuses.
+- `tools/publish_report.py --help` lists exit statuses 143 and 129 (stopped
+  by SIGTERM or SIGHUP), which it already returned.
 - A refused export now names the offending path, with the user name masked
   (`'/Users/a***'`), instead of only saying that one exists.
 - CI pins every action to a commit SHA of a current release
@@ -198,6 +200,20 @@ recorded in `CORRECTIONS.md`.
   `--check` exits 1 when any of these differs from what the reports produce;
   `tools/verify_results.py` runs the same check in CI and treats numbers inside
   a generated block as computed.
+- `docs/`: `methods.md` (design, arm order and concurrency, isolation, what
+  sanitizing removes and cannot, grading, pre-registration with the commands
+  that check it, how to read p-values, intervals and the evidence labels
+  *anecdotal*, *early*, *directional*, *convincing* and *strong*, pooling, the
+  delivery check, the deviation from the registered plan, and every threat to
+  validity); `run-log.md` (every published run in the order it was written,
+  generated, and every attempt without a published report, labelled as such);
+  `reference/data.md` (layout, naming, the report fields used here, what
+  publication changed, integrity); `reference/cli.md` (every option, variable
+  and exit status of the five tools; a test fails when it and the tools' help
+  disagree); `reference/glossary.md`; `architecture.md`; `getting-started.md`;
+  `faq.md`; and guides to propose, replicate and publish an experiment. Their
+  figures are claims in `results/verification.json` or generated blocks, so CI
+  checks them.
 - `results/verdicts.json` restates each experiment's registered bar (quoted word
   for word from its `HYPOTHESIS.md`, which a test checks) so the indexes can say
   whether a result met its bar and whether that was predicted. A criterion that

@@ -313,6 +313,7 @@ exit status:
   1    nothing published; the message says why
   2    usage error
   130  interrupted (Ctrl-C); nothing published
+  143  stopped by SIGTERM (129 by SIGHUP); nothing published
 """
 
 

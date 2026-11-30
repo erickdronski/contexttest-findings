@@ -654,8 +654,32 @@ def block_p_floor(ctx, base):
     return "\n".join(out) + "\n"
 
 
+def block_run_log(ctx, base):
+    """Every published report in the order it was written, with what it holds."""
+    out = ["| Local date | Written (UTC) | Experiment | Report | Agent, model | Harness | Trials | Valid | Outcome |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    rows = []
+    for label, r, s in every_report(ctx.sets):
+        is_run = label.startswith(" ")
+        kind = label.strip() if is_run else ("pooled" if s.runs else "single run")
+        if r.kind == "aggregate":
+            trials = valid = "—"
+            outcome = f"pooled analysis of the {len(s.runs)} runs"
+        else:
+            trials = str(r.trials)
+            valid = "0" if s.retracted else str(r.trials)
+            outcome = "retracted" if s.retracted else "published"
+        model = f"`{r.model}`" if r.model else "model not recorded"
+        rows.append((r.generated_at, f"| {s.date} | {r.generated_at[:16].replace('T', ' ')} | `{s.experiment}` "
+                     f"| [{kind}]({link(r.path, base)}) | {r.agent_name()} {r.cli}".rstrip()
+                     + f", {model} | {r.harness} | {trials} | {valid} | {outcome} |"))
+    out += [row for _, row in sorted(rows)]
+    return "\n".join(out) + "\n"
+
+
 def block_renderers(ctx):
-    renderers = {"results-index": block_results_index, "summary-output": block_summary_output, "p-floor": block_p_floor}
+    renderers = {"results-index": block_results_index, "summary-output": block_summary_output,
+                 "p-floor": block_p_floor, "run-log": block_run_log}
     for name in ctx.experiments:
         renderers[f"runs:{name}"] = block_runs(name)
         renderers[f"bar:{name}"] = block_bar(name)
