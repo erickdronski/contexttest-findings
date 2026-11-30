@@ -1,0 +1,176 @@
+"""Deletion-safety regressions for tools/sanitize_worktree.py; no agent or network calls."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SANITIZE = [sys.executable, str(ROOT / "tools/sanitize_worktree.py")]
+# Test repositories must not inherit the runner's Git configuration (signing,
+# hooks, templates), which would make the suite fail for some contributors.
+GIT_ENV = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+
+
+class Repository:
+    """A primary checkout with an experiment, and helpers to make worktrees of it."""
+
+    def __init__(self, base):
+        self.base = Path(base).resolve()
+        self.root = self.base / "source"
+        fixture = self.root / "experiments/sample/fixture"
+        fixture.mkdir(parents=True)
+        (fixture / "task.py").write_text("# fixture\n")
+        (self.root / "README.md").write_text("answer\n")
+        (self.root / "results/sample").mkdir(parents=True)
+        (self.root / "results/sample/report.json").write_text("{}\n")
+        (self.root / "experiments/sample/CLAUDE.candidate.md").write_text("answer\n")
+        (self.root / "experiments/sample/contexttest.json").write_text("{}\n")
+        (self.root / "CLAUDE.md").write_text("treatment\n")
+        (self.root / ".gitignore").write_text(".contexttest/\n")
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git(
+            "-c", "user.name=Test", "-c", "user.email=test@localhost",
+            "-c", "commit.gpgsign=false", "commit", "-q", "-m", "test fixture",
+        )
+
+    def git(self, *args, cwd=None):
+        return subprocess.run(
+            ["git", *args], cwd=cwd or self.root, env=GIT_ENV, check=True,
+            capture_output=True, text=True,
+        )
+
+    def worktree(self, path):
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.git("worktree", "add", "--detach", str(path), "HEAD")
+        return path
+
+    def harness_worktree(self, trial="format-price-control-1"):
+        return self.worktree(self.root / ".contexttest/worktrees/20261201T000000000Z-sample-abcd" / trial)
+
+
+def sanitize(cwd, *flags):
+    return subprocess.run([*SANITIZE, *flags], cwd=cwd, env=GIT_ENV, capture_output=True, text=True)
+
+
+class TestSanitizeWorktree(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.repo = Repository(temporary.name)
+
+    def assert_untouched(self, worktree):
+        self.assertTrue((worktree / "README.md").is_file())
+        self.assertTrue((worktree / "results/sample/report.json").is_file())
+        self.assertTrue((worktree / "experiments/sample/contexttest.json").is_file())
+
+    def test_harness_worktree_loses_the_answer_key_and_keeps_fixture_and_treatment(self):
+        worktree = self.repo.harness_worktree()
+        (worktree / "CLAUDE.md").write_text("treatment placed by the harness\n")
+        result = sanitize(worktree)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("removed 4 answer-key path(s)", result.stdout)
+        for gone in ("README.md", "results", "experiments/sample/CLAUDE.candidate.md",
+                     "experiments/sample/contexttest.json"):
+            self.assertFalse((worktree / gone).exists(), gone)
+        self.assertTrue((worktree / "experiments/sample/fixture/task.py").is_file())
+        self.assertEqual((worktree / "CLAUDE.md").read_text(), "treatment placed by the harness\n")
+        self.assertTrue((self.repo.root / "README.md").is_file())
+        # This documents the real limit: the Git object remains accessible.
+        recovered = self.repo.git("show", "HEAD:README.md", cwd=worktree)
+        self.assertEqual(recovered.stdout, "answer\n")
+
+    def test_help_prints_usage_and_deletes_nothing(self):
+        worktree = self.repo.harness_worktree()
+        for flag in ("--help", "-h"):
+            with self.subTest(flag=flag):
+                result = sanitize(worktree, flag)
+                self.assertEqual(result.returncode, 0)
+                self.assertIn("usage: sanitize_worktree.py", result.stdout)
+                self.assert_untouched(worktree)
+
+    def test_unknown_argument_is_a_usage_error_and_deletes_nothing(self):
+        worktree = self.repo.harness_worktree()
+        result = sanitize(worktree, "--dry-run", "--no-such-flag")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("unrecognized arguments: --no-such-flag", result.stderr)
+        self.assert_untouched(worktree)
+
+    def test_dry_run_lists_and_deletes_nothing(self):
+        worktree = self.repo.harness_worktree()
+        result = sanitize(worktree, "--dry-run")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("would remove README.md", result.stdout)
+        self.assertIn("would remove 4 answer-key path(s); nothing removed", result.stdout)
+        self.assert_untouched(worktree)
+
+    def test_verbose_names_each_removed_path(self):
+        worktree = self.repo.harness_worktree()
+        result = sanitize(worktree, "--verbose")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("removed results", result.stdout)
+
+    def test_refuses_primary_checkout(self):
+        result = sanitize(self.repo.root)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("refusing to delete", result.stderr)
+        self.assert_untouched(self.repo.root)
+
+    def test_refuses_a_linked_worktree_contexttest_did_not_create(self):
+        worktree = self.repo.worktree(self.repo.base / "my-feature-branch")
+        result = sanitize(worktree)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not a worktree that ContextTest created", result.stderr)
+        self.assertIn("--allow-any-worktree", result.stderr)
+        self.assert_untouched(worktree)
+        accepted = sanitize(worktree, "--allow-any-worktree")
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertFalse((worktree / "README.md").exists())
+
+    def test_refuses_to_delete_uncommitted_or_untracked_work(self):
+        worktree = self.repo.harness_worktree()
+        (worktree / "README.md").write_text("an edit that is not committed\n")
+        (worktree / "results/new-experiment").mkdir()
+        (worktree / "results/new-experiment/report.json").write_text("{}\n")
+        result = sanitize(worktree)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("uncommitted or untracked work", result.stderr)
+        self.assertIn("README.md", result.stderr)
+        self.assertIn("results/new-experiment/report.json", result.stderr)
+        self.assertEqual((worktree / "README.md").read_text(), "an edit that is not committed\n")
+        self.assertTrue((worktree / "results/new-experiment/report.json").is_file())
+        forced = sanitize(worktree, "--force")
+        self.assertEqual(forced.returncode, 0, forced.stderr)
+        self.assertFalse((worktree / "results").exists())
+
+    def test_symlinked_parent_is_refused_before_any_deletion(self):
+        worktree = self.repo.harness_worktree()
+        outside = self.repo.base / "outside"
+        outside.mkdir()
+        external_answer = outside / "contexttest.json"
+        external_answer.write_text("external evidence")
+        linked_experiment = worktree / "experiments/external"
+        linked_experiment.symlink_to(outside, target_is_directory=True)
+        escaped = sanitize(worktree)
+        self.assertEqual(escaped.returncode, 1)
+        self.assertIn("escapes the worktree", escaped.stderr)
+        self.assertEqual(external_answer.read_text(), "external evidence")
+        self.assertTrue(
+            (worktree / "README.md").is_file(), "preflight must finish before deleting any file"
+        )
+        linked_experiment.unlink()
+        # A leaf symlink can be unlinked without touching its target.
+        leaf = worktree / "experiments/sample/HYPOTHESIS.md"
+        leaf.symlink_to(external_answer)
+        accepted = sanitize(worktree, "--force")
+        self.assertEqual(accepted.returncode, 0, accepted.stderr)
+        self.assertFalse(leaf.exists() or leaf.is_symlink())
+        self.assertEqual(external_answer.read_text(), "external evidence")
+
+
+if __name__ == "__main__":
+    unittest.main()

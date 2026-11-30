@@ -1,10 +1,9 @@
-"""Export and deletion-safety regressions; no agent or network calls."""
+"""Report export regressions; no agent or network calls."""
 
 import importlib.util
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -134,88 +133,6 @@ class TestPublishReport(unittest.TestCase):
             publisher.walk(
                 {str(self.root): 1, "<repo>": 2}, publisher.scrubber(str(self.root))
             )
-
-
-class TestSanitizeWorktree(unittest.TestCase):
-    def test_refuses_primary_checkout_and_removes_only_worktree_answer_files(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary) / "source"
-            root.mkdir()
-            fixture = root / "experiments/sample/fixture"
-            fixture.mkdir(parents=True)
-            (fixture / "task.py").write_text("# fixture\n")
-            (root / "README.md").write_text("answer\n")
-            (root / "experiments/sample/CLAUDE.candidate.md").write_text("answer\n")
-            (root / "CLAUDE.md").write_text("treatment\n")
-
-            def git(*args):
-                return subprocess.run(
-                    ["git", *args], cwd=root, check=True, capture_output=True, text=True
-                )
-
-            git("init")
-            git("add", ".")
-            git(
-                "-c",
-                "user.name=Test",
-                "-c",
-                "user.email=test@localhost",
-                "-c",
-                "core.hooksPath=/dev/null",
-                "commit",
-                "-m",
-                "test fixture",
-            )
-            command = [sys.executable, str(ROOT / "tools/sanitize_worktree.py")]
-            refused = subprocess.run(command, cwd=root, capture_output=True, text=True)
-            self.assertNotEqual(refused.returncode, 0)
-            self.assertIn("refusing to delete", refused.stderr)
-            self.assertTrue((root / "README.md").is_file())
-            worktree = Path(temporary) / "trial"
-            git("worktree", "add", "--detach", str(worktree), "HEAD")
-            outside = Path(temporary) / "outside"
-            outside.mkdir()
-            external_answer = outside / "contexttest.json"
-            external_answer.write_text("external evidence")
-            linked_experiment = worktree / "experiments/external"
-            linked_experiment.symlink_to(outside, target_is_directory=True)
-            escaped = subprocess.run(
-                command, cwd=worktree, capture_output=True, text=True
-            )
-            self.assertNotEqual(escaped.returncode, 0)
-            self.assertIn("escapes the worktree", escaped.stderr)
-            self.assertEqual(external_answer.read_text(), "external evidence")
-            self.assertTrue(
-                (worktree / "README.md").is_file(),
-                "preflight must finish before deleting any file",
-            )
-            linked_experiment.unlink()
-            # A leaf symlink can be unlinked without touching its target.
-            leaf = worktree / "experiments/sample/contexttest.json"
-            leaf.symlink_to(external_answer)
-            accepted = subprocess.run(
-                command, cwd=worktree, capture_output=True, text=True
-            )
-            self.assertEqual(accepted.returncode, 0, accepted.stderr)
-            self.assertFalse((worktree / "README.md").exists())
-            self.assertFalse(leaf.exists())
-            self.assertEqual(external_answer.read_text(), "external evidence")
-            self.assertFalse(
-                (worktree / "experiments/sample/CLAUDE.candidate.md").exists()
-            )
-            self.assertTrue((worktree / "experiments/sample/fixture/task.py").is_file())
-            self.assertEqual((worktree / "CLAUDE.md").read_text(), "treatment\n")
-            self.assertTrue((root / "README.md").is_file())
-            # This documents the real limit: the Git object remains accessible.
-            recovered = subprocess.run(
-                ["git", "show", "HEAD:README.md"],
-                cwd=worktree,
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(recovered.stdout, "answer\n")
-            git("worktree", "remove", "--force", str(worktree))
 
 
 if __name__ == "__main__":

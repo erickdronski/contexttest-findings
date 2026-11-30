@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Report export and worktree safety regressions
+      - name: Report export, worktree safety and reproduction-checker tests
         run: python -m unittest discover -s tests -v
       - name: Every experiment is complete and states its hypothesis up front
         run: |
@@ -74,7 +74,8 @@ jobs:
           git worktree add --detach "$copy" HEAD
           trap 'cd "$GITHUB_WORKSPACE"; git worktree remove --force "$copy"' EXIT
           cd "$copy"
-          python tools/sanitize_worktree.py
+          # A temporary worktree is not under .contexttest/worktrees/, so allow it.
+          python tools/sanitize_worktree.py --allow-any-worktree
           leaks="$(find . -name '*.candidate.md' -o -name 'contexttest.json' -o -name 'HYPOTHESIS.md' -o -name 'README.md' -o -name 'CHANGELOG.md' -o -path './results*')"
           if [ -n "$leaks" ]; then echo "answer key visible to the agent:"; echo "$leaks"; exit 1; fi
           ls -d experiments/*/fixture
@@ -94,3 +95,12 @@ jobs:
           node-version: "24"
       - name: Run the "Reproduce it" block (real clones and harness; stub instead of a model)
         run: python tools/check_reproduce_block.py
+      - name: This commit's experiments and setup command run under the pinned harness
+        run: |
+          # Trial worktrees are created where ContextTest creates them, so the
+          # sanitizer runs exactly as it would in a live experiment.
+          harness="$RUNNER_TEMP/harness"
+          git clone -q https://github.com/erickdronski/contexttest.git "$harness"
+          git -C "$harness" checkout -q --detach 9f7c6f1061b6e6114f732807f11c5adb3c9b113f
+          PATH="$PWD/tests/stub-agent:$PATH" node "$harness/src/cli.mjs" run \
+            --config experiments/currency-format-codex/contexttest.json
