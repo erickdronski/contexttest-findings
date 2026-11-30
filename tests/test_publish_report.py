@@ -135,5 +135,72 @@ class TestPublishReport(unittest.TestCase):
             )
 
 
+class TestScrubber(unittest.TestCase):
+    ROOT = "/Users/sam/Projects/findings"
+    HOME = "/Users/sam"
+    TRIAL = ROOT + "/.contexttest/worktrees/20261130T010830508Z-currency-format-codex-554e/format-price-no-currency-rule-1"
+
+    def scrub(self, text):
+        return publisher.scrubber(self.ROOT, self.HOME)(text)
+
+    def test_newline_after_a_worktree_path_survives_inside_embedded_json(self):
+        # The October Codex transcripts lost "\\nexperiments" here.
+        line = json.dumps({"aggregated_output": self.TRIAL + "\nexperiments/currency-format/fixture/money.py\n"})
+        out = json.loads(self.scrub(line))["aggregated_output"]
+        self.assertEqual(out.splitlines(), ["<worktree>", "experiments/currency-format/fixture/money.py"])
+
+    def test_escaped_quote_after_a_worktree_path_survives_inside_embedded_json(self):
+        # Six October Claude Code transcripts stopped parsing here.
+        line = json.dumps({"command": 'cd "%s" && python3 -m unittest' % self.TRIAL})
+        self.assertEqual(json.loads(self.scrub(line))["command"], 'cd "<worktree>" && python3 -m unittest')
+
+    def test_punctuation_after_a_path_is_kept(self):
+        text = "not a git repository: %s: stopping. Looked in (%s), then %s; done. In %s." % (
+            (self.TRIAL,) * 4
+        )
+        self.assertEqual(
+            self.scrub(text),
+            "not a git repository: <worktree>: stopping. Looked in (<worktree>), then <worktree>; done. In <worktree>.",
+        )
+        self.assertEqual(self.scrub("cd %s." % self.ROOT), "cd <repo>.")
+
+    def test_a_longer_path_that_starts_like_the_repository_is_not_rewritten(self):
+        text = "%s-backup/x.py and %s.old/notes.txt and %s/experiments/x.py" % ((self.ROOT,) * 3)
+        self.assertEqual(
+            self.scrub(text),
+            "~/Projects/findings-backup/x.py and ~/Projects/findings.old/notes.txt and <repo>/experiments/x.py",
+        )
+
+    def test_home_matches_only_the_whole_user_directory(self):
+        self.assertEqual(
+            self.scrub("/Users/sam and /Users/samantha/notes and /Users/sam/Desktop"),
+            "~ and /Users/samantha/notes and ~/Desktop",
+        )
+
+    def test_repository_key_matches_only_as_a_whole_word(self):
+        self.assertEqual(
+            self.scrub("~/.claude/projects/-Users-sam-Projects-findings/memory and pre-Users-sam-Projects-findingsX"),
+            "~/.claude/projects/<repo-key>/memory and pre-Users-sam-Projects-findingsX",
+        )
+
+    def test_text_without_machine_paths_is_returned_unchanged(self):
+        samples = [
+            "",
+            "plain text with /usr/bin/env, C:/Program Files and https://example.com/Users/x",
+            json.dumps({"stdout": "line one\nline two \"quoted\" \\ backslash", "n": 1}),
+            "\u202e right-to-left override, NUL \x00 and \x1b[31m colour",
+            "".join(chr(c) for c in range(32, 127)) * 3,
+        ]
+        for text in samples:
+            with self.subTest(text=text[:30]):
+                self.assertEqual(self.scrub(text), text)
+
+    def test_paths_too_short_to_replace_safely_are_refused(self):
+        for root, home in (("/", self.HOME), ("/app", self.HOME), ("/w", self.HOME), (self.ROOT, "/"), (self.ROOT, "")):
+            with self.subTest(root=root, home=home):
+                with self.assertRaisesRegex(ValueError, "too short to replace safely"):
+                    publisher.scrubber(root, home)
+
+
 if __name__ == "__main__":
     unittest.main()

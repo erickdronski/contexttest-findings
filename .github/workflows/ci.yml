@@ -76,7 +76,7 @@ jobs:
           cd "$copy"
           # A temporary worktree is not under .contexttest/worktrees/, so allow it.
           python tools/sanitize_worktree.py --allow-any-worktree
-          leaks="$(find . -name '*.candidate.md' -o -name 'contexttest.json' -o -name 'HYPOTHESIS.md' -o -name 'README.md' -o -name 'CHANGELOG.md' -o -path './results*')"
+          leaks="$(find . -name '*.candidate.md' -o -name 'contexttest.json' -o -name 'HYPOTHESIS.md' -o -name 'README.md' -o -name 'CHANGELOG.md' -o -name 'CORRECTIONS.md' -o -path './results*')"
           if [ -n "$leaks" ]; then echo "answer key visible to the agent:"; echo "$leaks"; exit 1; fi
           ls -d experiments/*/fixture
           echo "ok: only fixtures remain"

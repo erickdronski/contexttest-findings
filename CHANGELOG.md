@@ -20,6 +20,15 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- `tools/publish_report.py` corrupted agent transcripts: its pattern for a trial
+  worktree path also consumed the characters after the path (an escaped
+  newline, a backslash, `:`, `,`, `)`), and its repository and home
+  replacements had no boundary, so `<repo>-backup` or `/Users/samantha` were
+  rewritten too. Sixteen published October transcripts were altered; they are
+  listed, with the effect on results (none), in `CORRECTIONS.md`. Replacements
+  now match whole paths only, and repository or home paths with fewer than two
+  components are refused instead of being replaced inside unrelated text.
+
 - `tools/sanitize_worktree.py` ignored its arguments, so `--help`, `--dry-run`
   or a typo deleted the answer-key files of any linked worktree it was run in,
   including a developer's own worktree with uncommitted or untracked work. It
@@ -33,6 +42,11 @@ recorded in `CORRECTIONS.md`.
   tree hash, and stops at the first failing command.
 
 ### Added
+
+- `CORRECTIONS.md`: the dated record of corrections to published claims and
+  data, starting with the transcript erratum above, the November 20 miscount
+  correction and the October 6 retraction. A test checks that exactly the
+  listed transcripts, and no others, are damaged.
 
 - `tools/sanitize_worktree.py --dry-run` lists what would be removed and
   removes nothing; `--verbose` prints each removed path.

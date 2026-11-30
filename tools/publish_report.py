@@ -42,18 +42,54 @@ def repository_root():
     return out.stdout.strip()
 
 
-def scrubber(root):
-    home = os.path.expanduser("~")
+# Run ids and trial directory names are slugs; a path segment ends at the first
+# character that cannot be part of one (a separator, quote, backslash or
+# punctuation). Without these boundaries the scrubber swallowed the escaped
+# newline or quote that followed a worktree path inside an agent transcript.
+# A repository or home path ends where the next character could not continue a
+# file name: "repo-backup" and "repo.old" are other paths, "repo." ends a sentence.
+SLUG = r"[A-Za-z0-9_-]+"
+PATH_END = r"(?![A-Za-z0-9_-]|\.[A-Za-z0-9_-])"
+MIN_PATH_PARTS = 2
+
+
+def _check_depth(label, value):
+    if len([part for part in value.split("/") if part]) < MIN_PATH_PARTS:
+        raise ValueError(
+            f"{label} path {value or '/'!r} is too short to replace safely "
+            "(it would match inside unrelated text); run from a deeper checkout"
+        )
+
+
+def scrubber(root, home=None):
+    """Return a function that replaces this machine's paths in a string.
+
+    The repository root becomes <repo>, a trial worktree <worktree>, Claude
+    Code's project key for the repository <repo-key>, and the home directory
+    ~. Each replacement matches only a whole path: a longer path that merely
+    starts with the same characters (repo-backup, repo.old) is left alone, and
+    the character after a path is never consumed.
+    """
+    home = (os.path.expanduser("~") if home is None else home).rstrip("/")
+    root = root.rstrip("/")
+    _check_depth("repository", root)
+    _check_depth("home", home)
     worktree = re.compile(
-        re.escape(root) + r"/\.contexttest/worktrees/[^/\s\"']+/[^/\s\"']+"
+        re.escape(root) + r"/\.contexttest/worktrees/" + SLUG + "/" + SLUG + r"(?![A-Za-z0-9_-])"
     )
-    mangled = re.sub(r"[^A-Za-z0-9]", "-", root)
+    repo = re.compile(re.escape(root) + PATH_END)
+    mangled = re.compile(
+        r"(?<![A-Za-z0-9])"
+        + re.escape(re.sub(r"[^A-Za-z0-9]", "-", root))
+        + r"(?![A-Za-z0-9])"
+    )
+    user_home = re.compile(re.escape(home) + PATH_END)
 
     def scrub(text):
         text = worktree.sub("<worktree>", text)
-        text = text.replace(root, "<repo>")
-        text = text.replace(mangled, "<repo-key>")
-        return text.replace(home, "~")
+        text = repo.sub("<repo>", text)
+        text = mangled.sub("<repo-key>", text)
+        return user_home.sub("~", text)
 
     return scrub
 
