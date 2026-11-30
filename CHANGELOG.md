@@ -25,6 +25,14 @@ recorded in `CORRECTIONS.md`.
   version, set `CONTEXTTEST_CLI`, for example
   `CONTEXTTEST_CLI="node ../contexttest/src/cli.mjs"`.
 
+- `tools/publish_report.py` now exits 130 after Ctrl-C and 128 plus the signal
+  number after SIGTERM or SIGHUP, printing one line, where before the process
+  was killed by the signal (a parent saw a negative return code, a shell the
+  same 130, 143 or 129). With `--omit-agent-transcripts` the published JSON has
+  a new top-level `export` field. Migration: a caller that checks for a
+  negative return code should check for 130, 143 or 129; a strict JSON schema
+  should allow `export`.
+
 ### Fixed
 
 - The "Reproduce it" block in the README failed at its second command on a fresh
