@@ -176,6 +176,28 @@ recorded in `CORRECTIONS.md`.
   fixture, an edited hypothesis or hidden check, a staging directory, machine
   paths, an unlisted report, a root instruction file, an undisclosed deviation,
   an unlisted damaged transcript) and requires each to fail verification.
+- `tools/summarize_results.py` prints one line per result set (`--wide`: one per
+  report, with Wilson intervals, versions and exact p) and regenerates every file
+  that shows the results: `results/README.md`, an index of all thirteen reports
+  with intervals, exact p-values, evidence labels, provenance and links to each
+  JSON and HTML file, retracted reports labelled; the results figure
+  (`assets/results-light.svg`, `assets/results-dark.svg`), a dot plot of task
+  success with 95% intervals sized for a phone; and `index.html` with
+  `.nojekyll`, a self-contained page that links every report, so the HTML reports
+  can be opened with one click once GitHub Pages serves the repository (until
+  then, the index says to download a report or open `index.html` from a clone).
+  It also refreshes generated blocks, marked
+  `<!-- begin generated: NAME -->`, in the README, experiment pages and docs.
+  `--check` exits 1 when any of these differs from what the reports produce;
+  `tools/verify_results.py` runs the same check in CI and treats numbers inside
+  a generated block as computed.
+- `results/verdicts.json` restates each experiment's registered bar (quoted word
+  for word from its `HYPOTHESIS.md`, which a test checks) so the indexes can say
+  whether a result met its bar and whether that was predicted. A criterion that
+  no assertion measured (unrequested validation in `scope-discipline-open`) is
+  shown as not graded and never counts as met.
+- `assets/contexttest-findings-mark.svg`, the repository's mark from the family
+  standard, unchanged.
 - `tools/check_reproduce_block.py` runs the README's reproduction block end to
   end in an empty directory with an offline stub agent (`tests/stub-agent/codex`)
   and checks that the report matches the published November 24 configuration.

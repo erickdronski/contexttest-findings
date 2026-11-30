@@ -113,6 +113,9 @@ class TestVerifyResults(unittest.TestCase):
                 lambda r: edit(r / "CORRECTIONS.md", "| `results/currency-format/2026-10-06/run-2/report.json` | `format-price-no-currency-rule-4` |",
                                "| results/currency-format/2026-10-06/run-2/report.json | format-price-no-currency-rule-4 |"),
                 "is damaged but not listed in CORRECTIONS.md"),
+            "the generated results index edited by hand": (
+                lambda r: edit(r / "results/README.md", "| published |", "| published, checked |"),
+                "results/README.md: differs from what the reports produce"),
             "a template that cannot be computed": (
                 lambda r: edit(r / "results/verification.json", "{k(CP, 0)} / {n(CP, 0)}", "{k(NOPE, 0)} / {n(CP, 0)}"),
                 "unknown name 'NOPE'"),

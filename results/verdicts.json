@@ -1,0 +1,54 @@
+{
+  "about": [
+    "The bar each experiment's HYPOTHESIS.md set before any trial ran, in a form tools/summarize_results.py computes.",
+    "'bar' quotes HYPOTHESIS.md word for word (tests/test_summarize_results.py checks it). 'criteria' restate it:",
+    "the rule meets its bar when any graded criterion is met. A criterion no assertion measured is 'ungraded' and",
+    "never counts as met. 'predicted' is what the hypothesis expected: 'met' or 'not met'. 'summary' is the",
+    "one-line description shown in the indexes. This file lives under results/, which the worktree sanitizer",
+    "removes before a trial; never move it under experiments/."
+  ],
+  "experiments": {
+    "currency-format": {
+      "summary": "A format rule the code does not show",
+      "bar": "with-rule success exceeds no-rule success by at least 60 percentage points across five paired attempts.",
+      "criteria": [
+        {"metric": "successDelta", "atLeast": 60}
+      ],
+      "predicted": "met"
+    },
+    "currency-format-codex": {
+      "summary": "The same rule and task on a second agent",
+      "bar": "with-rule success exceeds no-rule success by at least 60 percentage points across five paired attempts, matching the direction of `currency-format`.",
+      "criteria": [
+        {"metric": "successDelta", "atLeast": 60}
+      ],
+      "predicted": "met"
+    },
+    "currency-format-redundant": {
+      "summary": "The same rule when the edited file already shows the format",
+      "bar": "with-rule success exceeds no-rule success by at least 40 percentage points across five paired attempts. We expect it not to.",
+      "criteria": [
+        {"metric": "successDelta", "atLeast": 40}
+      ],
+      "predicted": "not met"
+    },
+    "scope-discipline": {
+      "summary": "A minimal-change rule on a tightly scoped fix",
+      "bar": "with the rule, median diff lines fall by at least a third, or success rises by at least 40 percentage points.",
+      "criteria": [
+        {"metric": "medianDiffLinesReduction", "atLeast": "1/3", "barText": "a third"},
+        {"metric": "successDelta", "atLeast": 40}
+      ],
+      "predicted": "not met"
+    },
+    "scope-discipline-open": {
+      "summary": "The same rule on an open-ended addition",
+      "bar": "with the rule, median diff lines fall by at least a third, or the share of attempts that add unrequested validation falls by at least 40 percentage points.",
+      "criteria": [
+        {"metric": "medianDiffLinesReduction", "atLeast": "1/3", "barText": "a third"},
+        {"metric": "ungraded", "text": "unrequested validation", "why": "no assertion graded it and the diffs are not published"}
+      ],
+      "predicted": "not met"
+    }
+  }
+}

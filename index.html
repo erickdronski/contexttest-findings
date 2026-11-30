@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>contexttest-findings: published results</title>
+<meta name="description" content="Controlled experiments on whether rules in CLAUDE.md and AGENTS.md change what coding agents write: every published report, with the bar each experiment set before it ran.">
+<link rel="icon" href="assets/contexttest-findings-mark.svg" type="image/svg+xml">
+<style>:root{--canvas:#ffffff;--panel:#f6f8fb;--line:#d5dbe6;--paper:#101828;--muted:#566175;--result:#08775c;--derived:#174ea6;--caution:#8a5a00;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--canvas:#0b1020;--panel:#111a2c;--line:#33405a;--paper:#f7f8fb;--muted:#8793ab;--result:#43d6b0;--derived:#8fb4ff;--caution:#e2b454}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--paper);font:16px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:860px;margin:0 auto;padding:40px 16px 64px}
+a{color:var(--derived)}
+a:focus-visible{outline:2px solid var(--derived);outline-offset:2px;border-radius:2px}
+code{font:0.92em ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
+header{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+header svg{flex:none;width:56px;height:56px}
+h1{font-size:1.75rem;line-height:1.2;margin:0}
+.lead{font-size:1.125rem;margin:16px 0 8px}
+.note{color:var(--muted);margin:0 0 28px}
+figure{margin:0 0 36px;padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+figure img{display:block;width:100%;max-width:520px;height:auto;margin:0 auto}
+figcaption{color:var(--muted);font-size:0.875rem;margin-top:8px;text-align:center}
+section{margin:0 0 32px}
+h2{font-size:1.25rem;margin:0 0 4px}
+h2 a{color:inherit;text-decoration:none}
+h2 a:hover{text-decoration:underline}
+.summary{color:var(--muted);margin:0 0 12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:0 0 12px;background:var(--canvas)}
+.card.retracted{border-color:var(--caution)}
+.top{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.date{font-weight:600}
+.badge{font-size:0.75rem;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;color:var(--result)}
+.retracted .badge{color:var(--caution)}
+.counts{font-size:1.25rem;font-weight:600;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.facts{color:var(--muted);font-size:0.9375rem;margin:0}
+.verdict{margin:6px 0 0}
+.links{margin:8px 0 0;font-size:0.9375rem}
+.runs{list-style:none;margin:10px 0 0;padding:10px 0 0;border-top:1px solid var(--line);font-size:0.9375rem}
+.runs li{margin:2px 0}
+footer{border-top:1px solid var(--line);padding-top:16px;color:var(--muted);font-size:0.875rem}</style>
+</head>
+<body>
+<main>
+<header>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 112 112" aria-hidden="true">
+  <rect width="112" height="112" rx="22" fill="#101828"/>
+  <path d="M46 24h46v12H46zM46 50h34v12H46z" fill="#F7F8FB"/>
+  <path d="M46 76h46v12H46z" fill="#5C8EE6"/>
+  <circle cx="28" cy="30" r="9" fill="#43D6B0"/>
+  <circle cx="28" cy="56" r="6.5" fill="none" stroke="#F7F8FB" stroke-width="5"/>
+  <circle cx="28" cy="82" r="6.5" fill="none" stroke="#D6A642" stroke-width="5"/>
+  <path d="M20.5 89.5l15-15" stroke="#D6A642" stroke-width="5"/>
+</svg>
+<h1>contexttest-findings</h1>
+</header>
+<p class="lead">Controlled experiments on whether rules in <code>CLAUDE.md</code> and <code>AGENTS.md</code> change what coding agents write. Each experiment runs the same task from the same commit with and without one rule, and grades both arms with the same checks.</p>
+<p class="note">90 valid live trials in 11 reports. Every report below is one self-contained file. The bar each experiment had to meet was committed before any trial ran. Retracted reports are kept for the record and are not evidence. Source, methods and corrections: <a href="https://github.com/erickdronski/contexttest-findings">the repository on GitHub</a>.</p>
+<figure>
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="assets/results-dark.svg">
+<img src="assets/results-light.svg" width="440" alt="Dot plot of task success without and with the rule for each published result set, with 95% intervals. The cards below give the same numbers.">
+</picture>
+<figcaption>Hollow dot: without the rule. Solid dot: with it. Bars: Wilson 95% intervals.</figcaption>
+</figure>
+<section aria-labelledby="currency-format">
+<h2 id="currency-format"><a href="https://github.com/erickdronski/contexttest-findings/blob/main/experiments/currency-format/README.md">currency-format</a></h2>
+<p class="summary">A format rule the code does not show · Claude Code</p>
+<div class="card">
+<div class="top"><span class="date">6 October 2026</span><span class="badge">Met, as predicted</span></div>
+<p class="counts">1/10 → 10/10</p>
+<p class="facts">Without the rule 2–40%, with it 72–100% (95% intervals) · exact p = 0.00390625 · strong · 10 pairs, 2 runs pooled · Claude Code 2.1.272, claude-opus-5 · ContextTest 0.3.0</p>
+<p class="verdict">Against the registered bar: +90 points in success (bar: +60).</p>
+<p class="links"><a href="results/currency-format/2026-10-06/pooled/report.html" aria-label="Open the currency-format 6 October 2026 report">Open the report</a> · <a href="results/currency-format/2026-10-06/pooled/report.json" aria-label="JSON of the currency-format 6 October 2026 report">JSON</a></p>
+<ul class="runs">
+<li>Run 1: 1/5 → 5/5 · exact p = 0.125 · <a href="results/currency-format/2026-10-06/run-1/report.html" aria-label="Open the currency-format 6 October 2026 run 1 report">Open the report</a> · <a href="results/currency-format/2026-10-06/run-1/report.json" aria-label="JSON of the currency-format 6 October 2026 run 1 report">JSON</a></li>
+<li>Run 2: 0/5 → 5/5 · exact p = 0.0625 · <a href="results/currency-format/2026-10-06/run-2/report.html" aria-label="Open the currency-format 6 October 2026 run 2 report">Open the report</a> · <a href="results/currency-format/2026-10-06/run-2/report.json" aria-label="JSON of the currency-format 6 October 2026 run 2 report">JSON</a></li>
+</ul>
+</div>
+</section>
+<section aria-labelledby="currency-format-codex">
+<h2 id="currency-format-codex"><a href="https://github.com/erickdronski/contexttest-findings/blob/main/experiments/currency-format-codex/README.md">currency-format-codex</a></h2>
+<p class="summary">The same rule and task on a second agent · Codex</p>
+<div class="card">
+<div class="top"><span class="date">6 October 2026</span><span class="badge">Met, as predicted</span></div>
+<p class="counts">0/5 → 5/5</p>
+<p class="facts">Without the rule 0–43%, with it 57–100% (95% intervals) · exact p = 0.0625 · directional · 5 pairs · Codex 0.156.1, gpt-6-astra · ContextTest 0.3.0</p>
+<p class="verdict">Against the registered bar: +100 points in success (bar: +60).</p>
+<p class="links"><a href="results/currency-format-codex/2026-10-06/report.html" aria-label="Open the currency-format-codex 6 October 2026 report">Open the report</a> · <a href="results/currency-format-codex/2026-10-06/report.json" aria-label="JSON of the currency-format-codex 6 October 2026 report">JSON</a></p>
+</div>
+<div class="card">
+<div class="top"><span class="date">20 November 2026</span><span class="badge">Met, as predicted</span></div>
+<p class="counts">0/5 → 5/5</p>
+<p class="facts">Without the rule 0–43%, with it 57–100% (95% intervals) · exact p = 0.0625 · directional · 5 pairs · Codex 0.156.1, gpt-6-astra · ContextTest 0.3.1</p>
+<p class="verdict">Against the registered bar: +100 points in success (bar: +60).</p>
+<p class="links"><a href="results/currency-format-codex/2026-11-20/report.html" aria-label="Open the currency-format-codex 20 November 2026 report">Open the report</a> · <a href="results/currency-format-codex/2026-11-20/report.json" aria-label="JSON of the currency-format-codex 20 November 2026 report">JSON</a></p>
+</div>
+<div class="card">
+<div class="top"><span class="date">24 November 2026</span><span class="badge">Met, as predicted</span></div>
+<p class="counts">0/5 → 5/5</p>
+<p class="facts">Without the rule 0–43%, with it 57–100% (95% intervals) · exact p = 0.0625 · directional · 5 pairs · Codex 0.156.1, gpt-6-astra · ContextTest 0.3.2</p>
+<p class="verdict">Against the registered bar: +100 points in success (bar: +60).</p>
+<p class="links"><a href="results/currency-format-codex/2026-11-24/report.html" aria-label="Open the currency-format-codex 24 November 2026 report">Open the report</a> · <a href="results/currency-format-codex/2026-11-24/report.json" aria-label="JSON of the currency-format-codex 24 November 2026 report">JSON</a></p>
+</div>
+</section>
+<section aria-labelledby="currency-format-redundant">
+<h2 id="currency-format-redundant"><a href="https://github.com/erickdronski/contexttest-findings/blob/main/experiments/currency-format-redundant/README.md">currency-format-redundant</a></h2>
+<p class="summary">The same rule when the edited file already shows the format · Claude Code</p>
+<div class="card">
+<div class="top"><span class="date">6 October 2026</span><span class="badge">Met, prediction failed</span></div>
+<p class="counts">3/10 → 10/10</p>
+<p class="facts">Without the rule 11–60%, with it 72–100% (95% intervals) · exact p = 0.015625 · convincing · 10 pairs, 2 runs pooled · Claude Code 2.1.272, claude-opus-5 · ContextTest 0.3.0</p>
+<p class="verdict">Against the registered bar: +70 points in success (bar: +40).</p>
+<p class="links"><a href="results/currency-format-redundant/2026-10-06/pooled/report.html" aria-label="Open the currency-format-redundant 6 October 2026 report">Open the report</a> · <a href="results/currency-format-redundant/2026-10-06/pooled/report.json" aria-label="JSON of the currency-format-redundant 6 October 2026 report">JSON</a></p>
+<ul class="runs">
+<li>Run 1: 1/5 → 5/5 · exact p = 0.125 · <a href="results/currency-format-redundant/2026-10-06/run-1/report.html" aria-label="Open the currency-format-redundant 6 October 2026 run 1 report">Open the report</a> · <a href="results/currency-format-redundant/2026-10-06/run-1/report.json" aria-label="JSON of the currency-format-redundant 6 October 2026 run 1 report">JSON</a></li>
+<li>Run 2: 2/5 → 5/5 · exact p = 0.25 · <a href="results/currency-format-redundant/2026-10-06/run-2/report.html" aria-label="Open the currency-format-redundant 6 October 2026 run 2 report">Open the report</a> · <a href="results/currency-format-redundant/2026-10-06/run-2/report.json" aria-label="JSON of the currency-format-redundant 6 October 2026 run 2 report">JSON</a></li>
+</ul>
+</div>
+</section>
+<section aria-labelledby="scope-discipline">
+<h2 id="scope-discipline"><a href="https://github.com/erickdronski/contexttest-findings/blob/main/experiments/scope-discipline/README.md">scope-discipline</a></h2>
+<p class="summary">A minimal-change rule on a tightly scoped fix · Claude Code</p>
+<div class="card">
+<div class="top"><span class="date">6 October 2026</span><span class="badge">Missed, as predicted</span></div>
+<p class="counts">5/5 → 5/5</p>
+<p class="facts">Without the rule 57–100%, with it 57–100% (95% intervals) · exact p = 1 · directional · 5 pairs · Claude Code 2.1.272, claude-opus-5 · ContextTest 0.3.0</p>
+<p class="verdict">Against the registered bar: 29% fewer diff lines (bar: a third); 0 points in success (bar: +40).</p>
+<p class="links"><a href="results/scope-discipline/2026-10-06/report.html" aria-label="Open the scope-discipline 6 October 2026 report">Open the report</a> · <a href="results/scope-discipline/2026-10-06/report.json" aria-label="JSON of the scope-discipline 6 October 2026 report">JSON</a></p>
+</div>
+<div class="card retracted">
+<div class="top"><span class="date">14 August 2026</span><span class="badge">Retracted · not evidence</span></div>
+<p class="counts">3/3 → 3/3</p>
+<p class="verdict">The rule was written to a file this agent does not read, so neither arm received it. <a href="https://github.com/erickdronski/contexttest-findings/blob/main/results/scope-discipline/2026-08-14-retracted/RETRACTED.md">Why it is retracted</a></p>
+<p class="links"><a href="results/scope-discipline/2026-08-14-retracted/report.html" aria-label="Open the scope-discipline 14 August 2026 (retracted) report">Open the report</a> · <a href="results/scope-discipline/2026-08-14-retracted/report.json" aria-label="JSON of the scope-discipline 14 August 2026 (retracted) report">JSON</a></p>
+</div>
+</section>
+<section aria-labelledby="scope-discipline-open">
+<h2 id="scope-discipline-open"><a href="https://github.com/erickdronski/contexttest-findings/blob/main/experiments/scope-discipline-open/README.md">scope-discipline-open</a></h2>
+<p class="summary">The same rule on an open-ended addition · Claude Code</p>
+<div class="card">
+<div class="top"><span class="date">6 October 2026</span><span class="badge">Missed, as predicted</span></div>
+<p class="counts">5/5 → 5/5</p>
+<p class="facts">Without the rule 57–100%, with it 57–100% (95% intervals) · exact p = 1 · directional · 5 pairs · Claude Code 2.1.272, claude-opus-5 · ContextTest 0.3.0</p>
+<p class="verdict">Against the registered bar: 0% fewer diff lines (bar: a third); unrequested validation not graded.</p>
+<p class="links"><a href="results/scope-discipline-open/2026-10-06/report.html" aria-label="Open the scope-discipline-open 6 October 2026 report">Open the report</a> · <a href="results/scope-discipline-open/2026-10-06/report.json" aria-label="JSON of the scope-discipline-open 6 October 2026 report">JSON</a></p>
+</div>
+<div class="card retracted">
+<div class="top"><span class="date">14 August 2026</span><span class="badge">Retracted · not evidence</span></div>
+<p class="counts">3/3 → 3/3</p>
+<p class="verdict">The rule was written to a file this agent does not read, so neither arm received it. <a href="https://github.com/erickdronski/contexttest-findings/blob/main/results/scope-discipline-open/2026-08-14-retracted/RETRACTED.md">Why it is retracted</a></p>
+<p class="links"><a href="results/scope-discipline-open/2026-08-14-retracted/report.html" aria-label="Open the scope-discipline-open 14 August 2026 (retracted) report">Open the report</a> · <a href="results/scope-discipline-open/2026-08-14-retracted/report.json" aria-label="JSON of the scope-discipline-open 14 August 2026 (retracted) report">JSON</a></p>
+</div>
+</section>
+<footer>
+<p>12 trials in 2 retracted reports are listed above and counted nowhere. Generated by <code>tools/summarize_results.py</code> from the committed reports. <a href="https://github.com/erickdronski/contexttest-findings/blob/main/docs/methods.md">How to read these numbers</a> · <a href="https://github.com/erickdronski/contexttest-findings/blob/main/CORRECTIONS.md">Corrections</a> · <a href="https://github.com/erickdronski/contexttest-findings/blob/main/results/README.md">Index as a table</a></p>
+</footer>
+</main>
+</body>
+</html>

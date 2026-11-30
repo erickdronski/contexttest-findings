@@ -40,7 +40,12 @@ What it checks, each failure printed as one line (`FAIL <file>: <what>`):
 10. Exactly the agent transcripts listed in CORRECTIONS.md show the old export
     scrubber's damage, and no published control-arm transcript contains the
     treated arm's instruction text.
-11. With --fixed-point: re-exporting each live report with
+11. Every file and block that tools/summarize_results.py generates (the
+    results index, the figure, the Pages index, and the generated blocks in the
+    README, the experiment pages and docs/) matches a fresh run, so no table or
+    figure can drift from the reports. A generated block counts as computed for
+    check 4.
+12. With --fixed-point: re-exporting each live report with
     tools/publish_report.py and the given renderer reproduces both files byte
     for byte (needs Node.js and the pinned ContextTest harness).
 
@@ -51,8 +56,8 @@ literal text, for example "| {k(C, 0)} / {n(C, 0)} |" with C bound in "let" to
 names bound in "let", + - * /, and the functions in CLAIM_FUNCTIONS below; the
 --list-claims output shows every template with its rendered text. An unchecked
 literal (a date, a version string of another project, a commit hash) needs a
-"why". Numbers in fenced code blocks, HTML comments, URLs and link targets are
-not scanned.
+"why". Numbers in fenced code blocks, HTML comments, URLs, link targets and
+generated blocks (check 11) are not scanned.
 
 Exit status: 0 every check passed; 1 at least one failed; 2 usage error.
 """
@@ -573,6 +578,7 @@ SKIPPED = re.compile(
 
 
 def verify_claims(root, reports, spec, failures, listing=None):
+    summarizer = load_tool("summarize_results")
     context = ClaimContext(reports, root)
     functions = context.functions()
     for name, claims in sorted((spec.get("claims") or {}).items()):
@@ -612,6 +618,10 @@ def verify_claims(root, reports, spec, failures, listing=None):
         skipped = [False] * len(text)
         for match in SKIPPED.finditer(text):
             for i in range(match.start(), match.end()):
+                skipped[i] = True
+        # Generated blocks are computed from the reports; check 11 compares them.
+        for start, end in summarizer.block_spans(text):
+            for i in range(start, end):
                 skipped[i] = True
         for match in NUMBER.finditer(text):
             if skipped[match.start()]:
@@ -819,6 +829,17 @@ def verify_transcripts(root, reports, failures):
                            f"control trial {trial.get('id')} shows the treated arm's instruction text ({leaked[:1]})")
 
 
+def verify_generated(root, failures):
+    summarizer = load_tool("summarize_results")
+    try:
+        problems = summarizer.stale(root)
+    except summarizer.ReportError as exc:
+        problems = [str(exc)]
+    for problem in problems:
+        where, _, message = problem.partition(": ")
+        failures.check(False, where, message)
+
+
 def verify_fixed_point(root, reports, renderer, failures):
     for report in sorted(reports.values(), key=lambda r: r.path):
         if report.retracted:
@@ -876,6 +897,7 @@ def main(argv):
     verify_experiments(root, reports, spec, failures)
     verify_paths_and_drafts(root, reports, failures)
     verify_transcripts(root, reports, failures)
+    verify_generated(root, failures)
     if args.fixed_point:
         verify_fixed_point(root, reports, args.renderer, failures)
     if listing is not None:

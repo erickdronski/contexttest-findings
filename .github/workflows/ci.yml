@@ -41,7 +41,8 @@ jobs:
         run: python -X oldparser -m unittest discover -s tests
       - name: Published results recompute from their trial rows and the evidence is unchanged
         # Every README figure, summary, p-value and pooled row; the SHA-256 manifest;
-        # machine paths; experiment structure; fixtures fail for the right reason.
+        # machine paths; experiment structure; fixtures fail for the right reason;
+        # every table, figure and page tools/summarize_results.py generates.
         run: python tools/verify_results.py
 
   lint:
