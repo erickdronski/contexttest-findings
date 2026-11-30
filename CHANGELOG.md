@@ -156,6 +156,12 @@ recorded in `CORRECTIONS.md`.
 
 ### Added
 
+- `.gitattributes` marks `results/**` and `experiments/**` as never converted,
+  so a checkout with `core.autocrlf=true` (Git for Windows' default) keeps the
+  published bytes; before, the 267-byte rule became 274 bytes. The pinned
+  `af742fc` checkout has no attributes file, so the README tells Windows users
+  to clone with `-c core.autocrlf=false`.
+
 - `tools/verify_results.py` recomputes every published figure from the raw
   trial rows and fails on any change: every summary, Wilson interval, pairing
   table, p-value, evidence label and verdict; every pooled row against its

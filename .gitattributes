@@ -1,0 +1,5 @@
+# Published evidence and experiment inputs are byte-exact: the reports record
+# each instruction file's size and SHA-256, and results/SHA256SUMS hashes every
+# file. Never convert their line endings (Git for Windows does by default).
+results/** -text
+experiments/** -text

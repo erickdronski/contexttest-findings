@@ -53,6 +53,20 @@ class TestExtractBlock(unittest.TestCase):
             checker.extract_block(readme("```bash\ngit clone x\n```\n"))
 
 
+class TestLineEndings(unittest.TestCase):
+    def test_evidence_and_experiment_inputs_are_never_converted(self):
+        # With core.autocrlf=true (Git for Windows' default) the 267-byte rule
+        # became 274 bytes, so a reproduction delivered different instructions.
+        if not (ROOT / ".git").exists():
+            self.skipTest("not a Git checkout")
+        result = subprocess.run(
+            ["git", "check-attr", "text", "--", "experiments/currency-format-codex/AGENTS.candidate.md",
+             "results/currency-format-codex/2026-11-24/report.json"],
+            cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual([line.rsplit(": ", 1)[-1] for line in result.stdout.splitlines()], ["unset", "unset"])
+
+
 class TestCompare(unittest.TestCase):
     def reproduction(self):
         report = copy.deepcopy(PUBLISHED)
