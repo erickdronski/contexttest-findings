@@ -45,9 +45,11 @@ The reports said so on their own: total input tokens differed by about 22 to
 25 per trial across arms. When the same rule was delivered in the October
 re-run, it added 415 to 423 input tokens per request, about 1,250 per trial.
 A canary run reproduced the cause — the same instruction ignored in
-`AGENTS.md`, followed in `CLAUDE.md`; its transcript is not published. The original reports are kept, unedited,
-under [`results/*/2026-08-14-retracted/`](results/scope-discipline/2026-08-14-retracted/RETRACTED.md)
-with a note explaining why they do not count.
+`AGENTS.md`, followed in `CLAUDE.md`; its transcript is not published. The
+original reports are kept, unedited, under
+[`results/*/2026-08-14-retracted/`](results/scope-discipline/2026-08-14-retracted/RETRACTED.md)
+with a note explaining why they do not count. Every correction is listed in
+[`CORRECTIONS.md`](CORRECTIONS.md).
 
 ContextTest 0.3 added instruction-delivery records and a bridge for `AGENTS.md`
 in Claude Code. The October Claude experiments also supplied the candidate
