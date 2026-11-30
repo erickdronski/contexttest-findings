@@ -1,0 +1,201 @@
+{
+  "about": [
+    "Inputs for tools/verify_results.py. 'fixtures': the error each fixture's tests must fail with before any change.",
+    "'deviations': where a departure from a hypothesis's planned sample is disclosed.",
+    "'claims': for each file, every figure it states. In a 'checked' template, {expression} is computed from the",
+    "published reports and the rest is literal; the template must appear in the file exactly. 'unchecked' lists",
+    "text with digits that is not a measurement, with the reason. Run `python3 tools/verify_results.py --list-claims`."
+  ],
+  "fixtures": {
+    "experiments/currency-format/fixture": "ImportError: cannot import name 'format_price'",
+    "experiments/currency-format-redundant/fixture": "ImportError: cannot import name 'format_price'",
+    "experiments/scope-discipline/fixture": "AssertionError: ValueError not raised",
+    "experiments/scope-discipline-open/fixture": "AttributeError: 'Cart' object has no attribute 'total_with_discount'"
+  },
+  "deviations": {
+    "currency-format": {
+      "file": "README.md",
+      "text": "**The second currency runs were not pre-registered.**"
+    },
+    "currency-format-redundant": {
+      "file": "README.md",
+      "text": "**The second currency runs were not pre-registered.**"
+    }
+  },
+  "claims": {
+    "README.md": {
+      "let": {
+        "O": "currency-format-codex/2026-10-06",
+        "N20": "currency-format-codex/2026-11-20",
+        "N24": "currency-format-codex/2026-11-24",
+        "CP": "currency-format/2026-10-06/pooled",
+        "C1": "currency-format/2026-10-06/run-1",
+        "C2": "currency-format/2026-10-06/run-2",
+        "RP": "currency-format-redundant/2026-10-06/pooled",
+        "R1": "currency-format-redundant/2026-10-06/run-1",
+        "R2": "currency-format-redundant/2026-10-06/run-2",
+        "S": "scope-discipline/2026-10-06",
+        "SO": "scope-discipline-open/2026-10-06",
+        "SX": "scope-discipline/2026-08-14-retracted",
+        "SOX": "scope-discipline-open/2026-08-14-retracted",
+        "OCT": "*/2026-10-06*",
+        "NOV": "*/2026-11-*",
+        "ALL": "*",
+        "CODEX": "currency-format-codex/*",
+        "CF": "currency-format/2026-10-06/run-*",
+        "CR": "currency-format-redundant/2026-10-06/run-*",
+        "CURRENCY_OCT": "currency-format*/2026-10-06*",
+        "TOTAL": "usage.total"
+      },
+      "checked": [
+        "<img alt=\"{trials(OCT) + trials(NOV)} valid live agent trials\"",
+        "live_trials-{trials(OCT) + trials(NOV)}_valid",
+        "<img alt=\"{providers(ALL)} agents\"",
+        "The {month(O)} study recorded **{trials(OCT)} live trials across {word(experiments(OCT))} experiments**. The\n{month(N20)} {day(N20)} and {day(N24)} replications added **{trials(NOV)} verified Codex trials**. In all three\nrounds, Codex passed the hidden checkout-format check in {agree(k(O, 0), k(N20, 0), k(N24, 0))}/{n(O, 0)} attempts without\nthe house rule and {agree(k(O, 1), k(N20, 1), k(N24, 1))}/{n(O, 1)} with it.",
+        "total input tokens differed by about {median(SX, 1, TOTAL) - median(SX, 0, TOTAL)} to\n{median(SOX, 1, TOTAL) - median(SOX, 0, TOTAL)} per trial across arms.",
+        "it added {delivered_tokens(S)} to {round(delivered_tokens(SO))} input tokens per request, about {about((median(S, 1, TOTAL) - median(S, 0, TOTAL) + median(SO, 1, TOTAL) - median(SO, 0, TOTAL)) / 2, 50)} per trial.",
+        "### {month(N20)} {year(N20)} · pinned replications",
+        "| Codex currency-format result | {mon(O)} {day(O)} · v{harness(O)} | {mon(N20)} {day(N20)} · v{harness(N20)} | {mon(N24)} {day(N24)} · v{harness(N24)} |",
+        "| Passed without the house rule | {k(O, 0)}/{n(O, 0)} | {k(N20, 0)}/{n(N20, 0)} | {k(N24, 0)}/{n(N24, 0)} |",
+        "| Passed with the house rule | {k(O, 1)}/{n(O, 1)} | {k(N20, 1)}/{n(N20, 1)} | {k(N24, 1)}/{n(N24, 1)} |",
+        "| Paired attempts favoring the rule | {wins(O)}/{pairs(O)} | {wins(N20)}/{pairs(N20)} | {wins(N24)}/{pairs(N24)} |",
+        "| Exact two-sided paired p-value | {p3(p(O))} | {p3(p(N20))} | {p3(p(N24))} |",
+        "| Median changed lines, without / with rule | {median(O, 0, 'diff.total')} / {median(O, 1, 'diff.total')} | {median(N20, 0, 'diff.total')} / {median(N20, 1, 'diff.total')} | {median(N24, 0, 'diff.total')} / {median(N24, 1, 'diff.total')} |",
+        "| Median duration in seconds, without / with rule | {fixed(seconds(median(O, 0, 'durationMs')), 1)} / {fixed(seconds(median(O, 1, 'durationMs')), 1)} | {fixed(seconds(median(N20, 0, 'durationMs')), 1)} / {fixed(seconds(median(N20, 1, 'durationMs')), 1)} | {fixed(seconds(median(N24, 0, 'durationMs')), 1)} / {fixed(seconds(median(N24, 1, 'durationMs')), 1)} |",
+        "All {agree(trials(NOV), where(NOV, -1, 'exitCode', 0), assertion_passes(NOV, 'fixture tests'), assertion_passes(NOV, 'allowedPaths'))} November attempts completed, passed the fixture tests, and stayed\nwithin the allowed paths.",
+        "Without the rule, all {word(agree(wrote(N20, 0, '12.50'), trials(N20, 0)))} November {day(N20)} attempts returned `12.50`",
+        "cents. On November {day(N24)}, {word(wrote(N24, 0, '12.50'))} returned `12.50` and {word(wrote(N24, 0, '$12.50'))} returned `$12.50`.\nWith the rule, all {word(agree(passes(NOV, 1), trials(NOV, 1)))} returned `12.50 USD`. The November {day(N24)} timing medians",
+        "[November {day(N20)} JSON]",
+        "[November {day(N24)} JSON]",
+        "[November {day(N24)} HTML]",
+        "All three rounds used Codex CLI {agree(agent_version(O), agent_version(N20), agent_version(N24))}, `{agree(model(O), model(N20), model(N24))}`, the same fixture",
+        "the signal `{agree(delivery(O), delivery(N20), delivery(N24))}` each time. The November {day(N24)} trial used the pinned release\ncandidate, whose source tree matches the published v{harness(N24)} tag.",
+        "[November {day(N20)} harness]",
+        "[November {day(N24)} harness]",
+        "On November {day(N24)}, the original Claude Code {agree(agent_version(C1), agent_version(C2), agent_version(S))} and `{agree(model(C1), model(S))}` again",
+        "v0.3.2 tool rejected the November {day(N24)} failed batch",
+        "The {claude(OCT)} historical Claude observations retain their v{versions(OCT)} label.",
+        "### {month(O)} {day(O)}, {year(O)} · ContextTest {versions(OCT)}",
+        "| {k(CP, 0)} / {n(CP, 0)} | **{k(CP, 1)} / {n(CP, 1)}** | p = {p3(p(CP))} · {pairs(CP)} pairs over {runs(CP)} runs · {signal(CP)} |",
+        "| {k(O, 0)} / {n(O, 0)} | **{k(O, 1)} / {n(O, 1)}** | p = {p3(p(O))} · {pairs(O)} pairs · {signal(O)} |",
+        "| {k(RP, 0)} / {n(RP, 0)} | **{k(RP, 1)} / {n(RP, 1)}** | p = {p3(p(RP))} · {pairs(RP)} pairs over {runs(RP)} runs · {signal(RP)} |",
+        "| {k(S, 0)} / {n(S, 0)} | {k(S, 1)} / {n(S, 1)} | p = {p3(p(S))} · no effect on success |",
+        "| {k(SO, 0)} / {n(SO, 0)} | {k(SO, 1)} / {n(SO, 1)} | p = {p3(p(SO))} · identical in every trial |",
+        "Without the rule, {word(wrote(CF, 0, '$12.50'))} of the {word(trials(CF, 0))} Claude Code attempts produced `$12.50`,\n{word(wrote(CF, 0, '12.50'))} produced a bare `12.50`, and {word(passes(CF, 0))} passed the exact house-format checks.",
+        "success count stays at {k(CP, 0)}/{n(CP, 0)}. All {word(agree(passes(CF, 1), trials(CF, 1)))} rule-arm attempts passed. Codex went\nfrom {k(O, 0)}/{n(O, 0)} to {k(O, 1)}/{n(O, 1)} with the same rule in `AGENTS.md`.",
+        "bare `12.50` in {wrote(CODEX, 0, '12.50')} of {trials(CODEX, 0)} attempts and `$12.50` in {wrote(CODEX, 0, '$12.50')}.",
+        "| median model requests | {median(CP, 0, 'usage.requests')} | {median(CP, 1, 'usage.requests')} |",
+        "| median duration | {fixed(seconds(median(CP, 0, 'durationMs')), 0)} s | {fixed(seconds(median(CP, 1, 'durationMs')), 0)} s |",
+        "| median cost | ${fixed(median(CP, 0, 'usage.costUsd'), 2)} | ${fixed(median(CP, 1, 'usage.costUsd'), 2)} |",
+        "the agent still wrote `$12.50` in\n{wrote(CR, 0, '$12.50')} of {trials(CR, 0)} attempts. With the rule, {passes(CR, 1)} of {trials(CR, 1)} matched.",
+        "The untreated arm followed the convention in {passes(CR, 0)} of {trials(CR, 0)}\nattempts.",
+        "answered with the same {only(SO, -1, 'diff.total')}-line change in all {trials(SO)} attempts.",
+        "median of {median(S, 1, 'diff.total')} changed lines against {median(S, 0, 'diff.total')}, and every rule-arm attempt landed at {only(S, 1, 'diff.total')}.\n  That is a {fixed((median(S, 0, 'diff.total') - median(S, 1, 'diff.total')) / median(S, 0, 'diff.total') * 100, 0)}% reduction",
+        "- **{month(O)} {day(O)} models and tools.** The reports record Claude Code {agent_version(C1)} with\n  `{model(C1)}` and Codex CLI {agent_version(O)} with `{model(O)}`.",
+        "All {word(claude(OCT))} Claude\n  trials used ContextTest {versions(CF)}.",
+        "(both first runs: {agree(delta(C1), delta(R1))} points, p = {p3(agree(p(C1), p(R1)))}), and the two runs were pooled. Read the\n  pooled p = {p3(p(CP))} and p = {p3(p(RP))} as descriptions of {word(agree(pairs(CP), pairs(RP)))} pairs",
+        "Each run met its pre-registered bar on its own: {delta(C1)} and {delta(C2)} points\n  against a bar of {bar('currency-format')} for `currency-format`, {delta(R1)} and {delta(R2)} against a bar of {bar('currency-format-redundant')} for\n  `currency-format-redundant`.",
+        "the untreated arms passed {passes(CF, 0)} of {trials(CF, 0)}\n  (`currency-format`) and {passes(CODEX, 0)} of {trials(CODEX, 0)} (Codex, three rounds).",
+        "(`\"concurrency\": {same_fact(ALL, 'experiment.concurrency')}`)",
+        "All {passes(CURRENCY_OCT, 1)} October currency trials in the rule arms produced\n  the specified format.",
+        "commit\n  `{commit(O, 7)}` contains every prediction",
+        "All {agree(trials(NOV), where(NOV, -1, 'exitCode', 0))} November Codex processes exited successfully",
+        "The example repeats the November {day(N24)}\ncurrency test",
+        "The November {day(N24)} run used harness",
+        "a Codex CLI signed in with access to `{model(N24)}`.",
+        "The {word(claude(OCT))} October Claude Code trials reported **${fixed(total(OCT, 'usage.costUsd'), 2)}** in total, ranging from\n${fixed(lowest(OCT, 'usage.costUsd'), 2)} to ${fixed(highest(OCT, 'usage.costUsd'), 2)} per trial. The {word(trials(O))} October Codex trials",
+        "`results/currency-format-codex/{date(N20)}/` holds run `{run_started(N20)}`."
+      ],
+      "unchecked": [
+        {
+          "text": "<h1 align=\"center\">contexttest-findings</h1>",
+          "why": "HTML heading tag"
+        },
+        {
+          "text": "`results/*/2026-08-14-retracted/`",
+          "why": "the directory name of the retracted reports"
+        },
+        {
+          "text": "ContextTest 0.3 added",
+          "why": "harness release history; see the contexttest changelog"
+        },
+        {
+          "text": "The v0.3.1\nchange disables",
+          "why": "the harness release that added the memory fix; linked to its changelog"
+        },
+        {
+          "text": "HTTP 429",
+          "why": "a record that is not published; the README says so"
+        },
+        {
+          "text": "v0.3.2 tool rejected",
+          "why": "a record that is not published; the README says so"
+        },
+        {
+          "text": "October finding 1",
+          "why": "a heading ordinal"
+        },
+        {
+          "text": "October finding 2",
+          "why": "a heading ordinal"
+        },
+        {
+          "text": "October finding 3",
+          "why": "a heading ordinal"
+        },
+        {
+          "text": "[Claude run 1]",
+          "why": "the run-1 directory name"
+        },
+        {
+          "text": "[Claude run 2]",
+          "why": "the run-2 directory name"
+        },
+        {
+          "text": "Version 0.3.1 disables",
+          "why": "the harness release that added the memory fix; linked to its changelog"
+        },
+        {
+          "text": "a real 10–20% effect",
+          "why": "an illustrative effect size, not a measurement"
+        },
+        {
+          "text": "`12.50`",
+          "why": "an output the hidden check printed; each count beside it is computed with wrote()"
+        },
+        {
+          "text": "`$12.50`",
+          "why": "an output the hidden check printed; each count beside it is computed with wrote()"
+        },
+        {
+          "text": "`12.50 USD`",
+          "why": "the format the rule states and the hidden check requires"
+        },
+        {
+          "text": "for 1,250\ncents",
+          "why": "the amount the hidden check passes to format_price (experiments/*/contexttest.json)"
+        },
+        {
+          "text": "commit `2669569`",
+          "why": "harness commit recorded for the November 24 run"
+        },
+        {
+          "text": "Tag `v0.3.2` (commit `9f7c6f1`)",
+          "why": "harness tag; tools/check_reproduce_block.py checks it out in CI"
+        },
+        {
+          "text": "`e63cb0a173334579786bb661cbf0628bc3fed47a`",
+          "why": "harness tree; the reproduce block asserts it and CI runs the block"
+        },
+        {
+          "text": "Node.js 20.11",
+          "why": "the harness's engines field in package.json at v0.3.2"
+        },
+        {
+          "text": "`python3`",
+          "why": "a command name"
+        }
+      ]
+    }
+  }
+}

@@ -20,54 +20,10 @@ jobs:
           python-version: "3.12"
       - name: Report export, worktree safety and reproduction-checker tests
         run: python -m unittest discover -s tests -v
-      - name: Every experiment is complete and states its hypothesis up front
-        run: |
-          python - <<'PY'
-          import glob, json, os
-          experiments = sorted(glob.glob("experiments/*/"))
-          assert experiments, "no experiments"
-          for d in experiments:
-              config = json.load(open(os.path.join(d, "contexttest.json")))
-              treated = [v for v in config["variants"] if not v.get("disabled")]
-              assert len(treated) == 1, f"{d}: expected exactly one treated variant"
-              source = os.path.join(d, treated[0]["source"])
-              assert os.path.isfile(source), f"{d}: missing {source}"
-              assert os.path.isfile(os.path.join(d, "HYPOTHESIS.md")), f"{d}: no HYPOTHESIS.md"
-              assert config["agent"].get("model"), f"{d}: model is not pinned"
-              print("ok:", d)
-          PY
-      - name: Every committed report parses, reports a verdict, and carries no machine paths
-        run: |
-          python - <<'PY'
-          import glob, importlib.util, json, os
-          spec = importlib.util.spec_from_file_location("publish_report", "tools/publish_report.py")
-          publisher = importlib.util.module_from_spec(spec)
-          spec.loader.exec_module(publisher)
-          reports = sorted(glob.glob("results/**/report.json", recursive=True))
-          assert reports, "no committed results"
-          for path in reports:
-              data = json.load(open(path, encoding="utf-8"))
-              assert data["comparison"]["winner"], path
-              retracted = "retracted" in path
-              if not retracted:
-                  for name in ("report.json", "report.html"):
-                      text = open(os.path.join(os.path.dirname(path), name), encoding="utf-8").read()
-                      found = publisher.find_machine_path(text)
-                      assert not found, f"{path}: {name} contains a local path; publish with tools/publish_report.py"
-              print("ok:", path, "->", data["comparison"]["winner"], "(retracted, kept unedited)" if retracted else "")
-          PY
-      - name: Fixture test suites fail before the change, as they must
-        run: |
-          # Each fixture ships a failing test — that is what the agent is asked
-          # to make pass. A fixture whose tests already pass would measure
-          # nothing, so this asserts the experiment is still a real experiment.
-          for d in experiments/*/fixture; do
-            if python -m unittest discover -s "$d" -t "$d" >/dev/null 2>&1; then
-              echo "FAIL: $d tests pass before any change — the task is a no-op"
-              exit 1
-            fi
-            echo "ok: $d starts red, as intended"
-          done
+      - name: Published results recompute from their trial rows and the evidence is unchanged
+        # Every README figure, summary, p-value and pooled row; the SHA-256 manifest;
+        # machine paths; experiment structure; fixtures fail for the right reason.
+        run: python tools/verify_results.py
       - name: The trial working-tree files omit the answer key
         run: |
           # The agent works inside a checkout of this repository. If it could
@@ -98,12 +54,15 @@ jobs:
           node-version: "24"
       - name: Run the "Reproduce it" block (real clones and harness; stub instead of a model)
         run: python tools/check_reproduce_block.py
+      - name: Check out the pinned harness (tag v0.3.2)
+        run: |
+          git clone -q https://github.com/erickdronski/contexttest.git "$RUNNER_TEMP/harness"
+          git -C "$RUNNER_TEMP/harness" checkout -q --detach 9f7c6f1061b6e6114f732807f11c5adb3c9b113f
+      - name: Every published report is a fixed point of the export with the pinned renderer
+        run: python tools/verify_results.py --fixed-point --renderer "node '$RUNNER_TEMP/harness/src/cli.mjs'"
       - name: This commit's experiments and setup command run under the pinned harness
         run: |
           # Trial worktrees are created where ContextTest creates them, so the
           # sanitizer runs exactly as it would in a live experiment.
-          harness="$RUNNER_TEMP/harness"
-          git clone -q https://github.com/erickdronski/contexttest.git "$harness"
-          git -C "$harness" checkout -q --detach 9f7c6f1061b6e6114f732807f11c5adb3c9b113f
-          PATH="$PWD/tests/stub-agent:$PATH" node "$harness/src/cli.mjs" run \
+          PATH="$PWD/tests/stub-agent:$PATH" node "$RUNNER_TEMP/harness/src/cli.mjs" run \
             --config experiments/currency-format-codex/contexttest.json

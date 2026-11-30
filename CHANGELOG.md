@@ -93,6 +93,29 @@ recorded in `CORRECTIONS.md`.
 
 ### Added
 
+- `tools/verify_results.py` recomputes every published figure from the raw
+  trial rows and fails on any change: every summary, Wilson interval, pairing
+  table, p-value, evidence label and verdict; every pooled row against its
+  source runs; and every figure in the README, each declared in
+  `results/verification.json` as a template computed from the reports (a
+  number in the README's prose that no template produces fails too). It also
+  checks a SHA-256 manifest of all published evidence (`results/SHA256SUMS`:
+  reports, hypotheses, configs, candidate files, fixtures), machine paths,
+  leftover export staging directories, the experiment layout, that each
+  fixture fails before any change with its recorded error, that no instruction
+  file sits at the repository root, that a sample larger than a hypothesis
+  planned is disclosed, that exactly the transcripts in `CORRECTIONS.md` are
+  damaged, and that no control-arm transcript contains the treated arm's
+  instruction text. `--fixed-point --renderer CMD` also re-exports every live
+  report and requires identical bytes. CI runs both; the inline checks in the
+  workflow file are replaced by it, so they can be run locally.
+- `tests/test_verify_results.py` applies nineteen kinds of tampering to a copy
+  of the repository (edited README figures, a flipped trial, an edited pooled
+  p-value, edited HTML, an edited retracted report, a deleted report, a broken
+  fixture, an edited hypothesis or hidden check, a staging directory, machine
+  paths, an unlisted report, a root instruction file, an undisclosed deviation,
+  an unlisted damaged transcript) and requires each to fail verification.
+
 - `--omit-agent-transcripts` records the omission in the published JSON as
   `"export": {"agentTranscripts": "omitted"}`, so a reader does not have to
   infer it from the placeholder text.

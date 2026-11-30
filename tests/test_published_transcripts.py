@@ -1,55 +1,30 @@
 """Published agent transcripts are intact, except the trials listed in CORRECTIONS.md."""
 
-import glob
-import json
-import os
-import re
+import importlib.util
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ROW = re.compile(r"^\| `(results/[^`]+/report\.json)` \| `([^`]+)` \| [^|]+ \|$", re.MULTILINE)
-
-
-def documented_damage():
-    return set(ROW.findall((ROOT / "CORRECTIONS.md").read_text(encoding="utf-8")))
-
-
-def observed_damage():
-    """(report, trial id) pairs whose transcript shows the old scrubber's damage."""
-    experiments = {name for name in os.listdir(ROOT / "experiments")}
-    # The old scrubber ate "\nexperiments" after a worktree path, leaving
-    # "<worktree>/<experiment name>/..." where the agent saw "experiments/<name>/...".
-    eaten = re.compile(r"<worktree>/(" + "|".join(map(re.escape, sorted(experiments))) + r")/")
-    found = set()
-    for path in sorted(glob.glob(str(ROOT / "results/**/report.json"), recursive=True)):
-        relative = Path(path).relative_to(ROOT).as_posix()
-        if "-retracted/" in relative:
-            continue
-        report = json.loads(Path(path).read_text(encoding="utf-8"))
-        provider = (report.get("agent") or {}).get("provider")
-        for variant in report.get("variants", []):
-            for trial in variant.get("trials", []):
-                stdout = trial.get("stdout") or ""
-                if not stdout or stdout.startswith("[Agent transcript omitted"):
-                    continue
-                if provider == "claude":
-                    try:
-                        json.loads(stdout)
-                    except ValueError:
-                        found.add((relative, trial["id"]))
-                elif eaten.search(stdout):
-                    found.add((relative, trial["id"]))
-    return found
+spec = importlib.util.spec_from_file_location("verify_results", ROOT / "tools/verify_results.py")
+verifier = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(verifier)
 
 
 class TestPublishedTranscripts(unittest.TestCase):
+    def setUp(self):
+        self.reports = verifier.load_reports(ROOT, verifier.Failures())
+
     def test_corrections_lists_the_sixteen_damaged_transcripts(self):
-        self.assertEqual(len(documented_damage()), 16)
+        self.assertEqual(len(verifier.documented_damage(ROOT)), 16)
 
     def test_only_the_documented_transcripts_are_damaged(self):
         # A newly damaged transcript, or a repaired one still listed, fails here.
-        self.assertEqual(observed_damage(), documented_damage())
+        self.assertEqual(verifier.observed_damage(ROOT, self.reports), verifier.documented_damage(ROOT))
+
+    def test_the_damage_is_what_the_old_scrubber_did(self):
+        damaged = verifier.observed_damage(ROOT, self.reports)
+        self.assertEqual(sum(1 for path, _ in damaged if "currency-format-codex" in path), 10)
+        self.assertEqual(sum(1 for path, _ in damaged if path.startswith("results/currency-format/")), 6)
 
 
 if __name__ == "__main__":
