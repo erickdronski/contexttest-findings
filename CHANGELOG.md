@@ -87,6 +87,13 @@ recorded in `CORRECTIONS.md`.
   fixture, in any letter case. A test sanitizes a worktree of this repository
   and fails if anything other than fixtures, `tools/`, `tests/`, `LICENSE` and
   Git metadata remains; it replaces CI's deny-list shell check.
+- Nothing checked what the files left in a trial worktree say. `tools/` and
+  `tests/` stay visible to the agent in both arms, so a tool, test or stub that
+  quoted the house format or a sentence of a candidate rule would hand the
+  control arm the treatment. The sanitizer test now fails if any surviving file
+  outside a fixture contains a sentence of a candidate rule or a value a hidden
+  check expects. Fixtures are exempt: they are the task, and one deliberately
+  shows the format.
 - A report exported from a different checkout than the one that produced it
   kept the producing checkout's worktree paths (only the current directory's
   repository was scrubbed) and was published with exit 0. The export tool now

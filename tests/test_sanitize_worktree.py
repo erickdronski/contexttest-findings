@@ -2,6 +2,7 @@
 
 import fnmatch
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -177,7 +178,30 @@ class TestSanitizeWorktree(unittest.TestCase):
         self.assertEqual(external_answer.read_text(), "external evidence")
 
 
+def answer_key_phrases():
+    """Sentences of every candidate rule, and every value a hidden check expects."""
+    phrases = set()
+    for candidate in ROOT.glob("experiments/*/*.candidate.md"):
+        phrases.update(re.findall(r"[A-Za-z][A-Za-z ,]{24,}", candidate.read_text(encoding="utf-8")))
+    for config in ROOT.glob("experiments/*/contexttest.json"):
+        for wanted in re.findall(r"want = \[([^\]]*)\]", config.read_text(encoding="utf-8")):
+            phrases.update(re.findall(r"'([^']+)'", wanted))
+    return {phrase.strip() for phrase in phrases if phrase.strip()}
+
+
+def answer_key_quotes(content):
+    text = " ".join(content.decode("utf-8", "replace").split())
+    return sorted(phrase for phrase in answer_key_phrases() if phrase in text)
+
+
 class TestAnswerKeyCoverage(unittest.TestCase):
+    def test_the_answer_key_phrases_are_found_where_they_belong(self):
+        phrases = answer_key_phrases()
+        self.assertGreaterEqual(len(phrases), 6)
+        candidate = next(ROOT.glob("experiments/*/CLAUDE.candidate.md")).read_bytes()
+        self.assertTrue(answer_key_quotes(candidate))
+        self.assertEqual(answer_key_quotes(b"def f():\n    return 1\n"), [])
+
     def test_nested_hidden_and_differently_cased_answer_keys_and_all_documents_go(self):
         answers = {
             "experiments/group/nested/contexttest.json": "{}",
@@ -234,6 +258,13 @@ class TestAnswerKeyCoverage(unittest.TestCase):
             leaks = [path for path in visible if not any(fnmatch.fnmatch(path, pattern) for pattern in allowed)]
             self.assertEqual(leaks, [], "visible to the agent after sanitizing")
             self.assertTrue(any(path.startswith("experiments/currency-format/fixture/") for path in visible))
+            # What survives must not quote the answer key either: no sentence of a
+            # candidate rule and no value a hidden check expects. Fixtures are the
+            # task itself (one deliberately shows the format) and are exempt.
+            quoted = [path for path in visible
+                      if (worktree / path).is_file() and not fnmatch.fnmatch(path, "experiments/*/fixture/*")
+                      and path != "CLAUDE.md" and answer_key_quotes((worktree / path).read_bytes())]
+            self.assertEqual(quoted, [], "quotes a candidate rule or a hidden check's expected output")
 
 
 if __name__ == "__main__":
