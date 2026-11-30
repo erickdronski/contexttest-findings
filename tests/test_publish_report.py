@@ -82,7 +82,45 @@ class TestPublishReport(unittest.TestCase):
             self.assertEqual(exported["variants"], [
                 {"trials": [expected]}, {"trials": [quiet_trial]}
             ])
+            self.assertEqual(exported["export"], {"agentTranscripts": "omitted"})
         self.assertEqual(json.loads(self.source.read_text()), report)
+
+    def transcripts_left(self, value):
+        """Every non-placeholder stdout/stderr string inside any trial."""
+        left = []
+        for trials in publisher.trial_lists(value):
+            for trial in trials:
+                for stream in ("stdout", "stderr"):
+                    if trial.get(stream) not in (None, "", "[Agent transcript omitted from public export]"):
+                        left.append(trial[stream])
+        return left
+
+    def test_omit_transcripts_covers_ablation_and_pooled_reports(self):
+        trial = {"variant": "full", "stdout": "agent's answer", "stderr": "diagnostic", "passed": True}
+        reports = {
+            "ablation": {"schemaVersion": 1, "kind": "ablation",
+                         "arms": [{"name": "full", "trials": [dict(trial)]},
+                                  {"name": "without-scope", "trials": [dict(trial, variant="without-scope")]}]},
+            "aggregate": {"schemaVersion": 1, "kind": "aggregate",
+                          "variants": [{"name": "a", "trials": [dict(trial)]}],
+                          "sources": [{"variants": [{"name": "a", "trials": [dict(trial)]}]}]},
+        }
+        for kind, report in reports.items():
+            with self.subTest(kind=kind):
+                self.assertTrue(self.transcripts_left(report))
+                self.source.write_text(json.dumps(report))
+                destination = self.root / f"published-{kind}"
+                self.destination = destination
+                self.publish(flags=["--omit-agent-transcripts"])
+                exported = json.loads((destination / "report.json").read_text())
+                self.assertEqual(self.transcripts_left(exported), [])
+                self.assertEqual(exported["export"], {"agentTranscripts": "omitted"})
+
+    def test_omit_transcripts_refuses_an_unknown_report_kind(self):
+        self.source.write_text(json.dumps({"schemaVersion": 1, "kind": "sweep", "runs": [{"trials": []}]}))
+        with self.assertRaisesRegex(ValueError, "kind 'sweep' is not one this tool knows"):
+            self.publish(flags=["--omit-agent-transcripts"])
+        self.assertFalse(self.destination.exists())
 
     def test_renderer_failure_leaves_no_partial_publication(self):
         def fail(*args, **kwargs):

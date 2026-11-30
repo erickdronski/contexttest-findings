@@ -20,6 +20,12 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- `tools/publish_report.py --omit-agent-transcripts` looked for trials only
+  under `variants`, so for an ablation report (trials under `arms`) it omitted
+  nothing and still exited 0. It now replaces the transcripts of every trial in
+  any report kind, checks that none survived, and refuses a report kind it does
+  not know rather than guessing.
+
 - `tools/publish_report.py` corrupted agent transcripts: its pattern for a trial
   worktree path also consumed the characters after the path (an escaped
   newline, a backslash, `:`, `,`, `)`), and its repository and home
@@ -42,6 +48,10 @@ recorded in `CORRECTIONS.md`.
   tree hash, and stops at the first failing command.
 
 ### Added
+
+- `--omit-agent-transcripts` records the omission in the published JSON as
+  `"export": {"agentTranscripts": "omitted"}`, so a reader does not have to
+  infer it from the placeholder text.
 
 - `CORRECTIONS.md`: the dated record of corrections to published claims and
   data, starting with the transcript erratum above, the November 20 miscount

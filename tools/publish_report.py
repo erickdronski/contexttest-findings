@@ -7,7 +7,9 @@ is evidence, and all of it identifies the machine. This rewrites those paths
 to stable placeholders, keeps every number and every line of agent output
 otherwise intact by default, and regenerates the HTML from the scrubbed JSON.
 Pass --omit-agent-transcripts to replace nonempty agent stdout and stderr in
-each trial with a disclosure. Assertion output and trial measurements are kept.
+every trial, in experiment, ablation and pooled reports alike, with a
+disclosure, and to record the omission as "export": {"agentTranscripts":
+"omitted"}. Assertion output and trial measurements are kept.
 A new destination is required: rendering and path checks
 finish in a temporary directory before either artifact is published.
 
@@ -30,6 +32,10 @@ import tempfile
 from pathlib import Path
 
 DEFAULT_CLI = "npx --yes github:erickdronski/contexttest"
+# Reports written before ContextTest 0.3.0 have no kind; they are experiments.
+KNOWN_KINDS = ("experiment", "ablation", "aggregate")
+TRANSCRIPT_STREAMS = ("stdout", "stderr")
+OMITTED = "[Agent transcript omitted from public export]"
 
 
 def repository_root():
@@ -94,6 +100,51 @@ def scrubber(root, home=None):
     return scrub
 
 
+def trial_lists(value):
+    """Yield every list of trials in a report, wherever it sits.
+
+    Experiment and pooled reports keep trials under variants, ablation reports
+    under arms; walking the whole report covers every kind, including fields a
+    later ContextTest version adds.
+    """
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == "trials" and isinstance(item, list):
+                yield item
+            yield from trial_lists(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from trial_lists(item)
+
+
+def omit_transcripts(report):
+    """Replace every trial's agent stdout and stderr; refuse if any survives."""
+    kind = report.get("kind", "experiment")
+    if kind not in KNOWN_KINDS:
+        raise ValueError(
+            f"report kind {kind!r} is not one this tool knows ({', '.join(KNOWN_KINDS)}), "
+            "so it cannot be sure every transcript is removed; nothing was published"
+        )
+    for trials in trial_lists(report):
+        for trial in trials:
+            if isinstance(trial, dict):
+                for stream in TRANSCRIPT_STREAMS:
+                    if trial.get(stream):
+                        trial[stream] = OMITTED
+    survivors = [
+        trial
+        for trials in trial_lists(report)
+        for trial in trials
+        if isinstance(trial, dict)
+        and any(trial.get(stream) not in (None, "", OMITTED) for stream in TRANSCRIPT_STREAMS)
+    ]
+    if survivors:
+        raise ValueError(
+            f"{len(survivors)} trial transcript(s) survived --omit-agent-transcripts; nothing was published"
+        )
+    report["export"] = {**report.get("export", {}), "agentTranscripts": "omitted"}
+
+
 def walk(value, scrub):
     if isinstance(value, str):
         return scrub(value)
@@ -117,7 +168,8 @@ def main(argv):
     parser.add_argument(
         "--omit-agent-transcripts",
         action="store_true",
-        help="replace per-trial agent stdout and stderr while preserving assertion output",
+        help="replace every trial's agent stdout and stderr (any report kind) while "
+        "preserving assertion output, and record the omission in the report",
     )
     args = parser.parse_args(argv[1:])
     root = repository_root()
@@ -125,11 +177,7 @@ def main(argv):
         report = json.load(handle)
 
     if args.omit_agent_transcripts:
-        for variant in report.get("variants", []):
-            for trial in variant.get("trials", []):
-                for stream in ("stdout", "stderr"):
-                    if trial.get(stream):
-                        trial[stream] = "[Agent transcript omitted from public export]"
+        omit_transcripts(report)
 
     report = walk(report, scrubber(root))
     report["artifacts"] = {"json": "report.json", "html": "report.html"}
