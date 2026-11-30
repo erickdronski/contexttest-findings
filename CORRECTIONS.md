@@ -6,6 +6,34 @@ Published reports are never edited or deleted. A retracted result keeps its
 files in a directory ending in `-retracted`, beside a note explaining why it
 does not count.
 
+## 2026-11-29 · Correction · how much a delivered scope rule adds
+
+- **Published on 2026-10-06** (README, "First, a correction"): total input
+  tokens "differed by about 25 per trial across arms, where a delivered rule of
+  that length adds about 120 per request."
+- **What the reports show:** about 120 (122.3) is the harness's estimate from
+  the rule's 489 bytes, not a measurement. When the same rule was delivered in
+  the October re-run, the measured difference was 415 tokens per request on
+  `scope-discipline` and 423 on `scope-discipline-open`
+  (`comparison.deliveryCheck` in each October report), about 1,250 per trial.
+  The August difference was 22 and 25 per trial (medians in each
+  `RETRACTED.md` table).
+- **Effect on results:** none. The measured figure makes the retraction's
+  argument stronger: a delivered rule adds about fifty times the August
+  difference. The README now gives the measured figures. `RETRACTED.md` and
+  `experiments/scope-discipline/HYPOTHESIS.md` keep the estimate as written,
+  because published notes and hypotheses are not edited.
+
+## 2026-11-29 · Correction · statements that could not be checked
+
+- **Published:** the README stated, without a published record, that a canary
+  run reproduced the delivery failure, that three Claude Code batches failed
+  before inference (HTTP 429 on all ten calls of the last one), and that each
+  November trial was checked against the original run before export.
+- **What changed:** each statement now says that its record is not published
+  in this repository. The statements themselves are unchanged.
+- **Effect on results:** none; no number depends on these records.
+
 ## 2026-11-29 · Erratum · 16 published agent transcripts were altered by the export tool
 
 **What is wrong.** `tools/publish_report.py` replaces this machine's paths with

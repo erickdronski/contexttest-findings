@@ -67,6 +67,17 @@ recorded in `CORRECTIONS.md`.
 
 ### Changed
 
+- README corrections, each logged in `CORRECTIONS.md` where it changes a
+  published claim: the token cost of a delivered rule is the measured 415 to 423
+  per request, not the estimated 120; three statements without a published
+  record say so; the "Harness fix" link highlights the memory-fix lines
+  (`#L7-L12`); commit `af742fc` holds no result "from the re-run" (it holds the
+  retracted August reports); one p-value convention (three decimals); the
+  layout notes that `currency-format-codex` reuses `currency-format`'s fixture
+  and that directory dates are US Eastern while report timestamps are UTC; the
+  retracted reports keep their local paths because they are unedited; the
+  unsourced word "popular" is gone.
+
 - The README states three limits of the method it did not state before: the
   second runs of `currency-format` and `currency-format-redundant` were added
   after the first results and are not in the pre-registered design (so the

@@ -37,14 +37,15 @@ and reported cost while retaining null results and corrections.
 ## First, a correction
 
 **The first result published here was wrong.** In August this repository
-reported that a popular scope-discipline rule "changed nothing measurable." The
+reported that a scope-discipline rule "changed nothing measurable." The
 rule had been written to `AGENTS.md`, while the Claude Code setup loaded
 `CLAUDE.md`. Both arms therefore ran without the intended rule.
 
-The reports said so on their own: total input tokens differed by about 25 per
-trial across arms, where a delivered rule of that length adds about 120 per
-request. A canary run reproduced it — the same instruction ignored in
-`AGENTS.md`, followed in `CLAUDE.md`. The original reports are kept, unedited,
+The reports said so on their own: total input tokens differed by about 22 to
+25 per trial across arms. When the same rule was delivered in the October
+re-run, it added 415 to 423 input tokens per request, about 1,250 per trial.
+A canary run reproduced the cause — the same instruction ignored in
+`AGENTS.md`, followed in `CLAUDE.md`; its transcript is not published. The original reports are kept, unedited,
 under [`results/*/2026-08-14-retracted/`](results/scope-discipline/2026-08-14-retracted/RETRACTED.md)
 with a note explaining why they do not count.
 
@@ -61,7 +62,7 @@ rule through a native `CLAUDE.md`.
 | Passed without the house rule | 0/5 | 0/5 | 0/5 |
 | Passed with the house rule | 5/5 | 5/5 | 5/5 |
 | Paired attempts favoring the rule | 5/5 | 5/5 | 5/5 |
-| Exact two-sided paired p-value | 0.0625 | 0.0625 | 0.0625 |
+| Exact two-sided paired p-value | 0.063 | 0.063 | 0.063 |
 | Median changed lines, without / with rule | 7 / 7 | 7 / 7 | 7 / 7 |
 | Median duration in seconds, without / with rule | 26.4 / 20.6 | 41.0 / 39.2 | 28.5 / 29.1 |
 
@@ -87,6 +88,7 @@ On November 24, the original Claude Code 2.1.272 and `claude-opus-5` again
 returned HTTP 429 on all ten calls, with zero model tokens. All three batches
 requested disabled auto-memory and contributed zero observations. The released
 v0.3.2 tool rejected the November 24 failed batch when asked to pool it.
+The records of these three batches are not published in this repository.
 The 60 historical Claude observations retain their v0.3.0 label.
 [Memory fix](https://github.com/erickdronski/contexttest/blob/0c08733a767fdc0a9f17d811825ac2c8d46b4a80/src/lib/adapters.mjs#L107-L125) · [Provider-error handling](https://github.com/erickdronski/contexttest/releases/tag/v0.3.2)
 
@@ -96,7 +98,7 @@ The 60 historical Claude observations retain their v0.3.0 label.
 |---|---|---|---|---|
 | [currency-format](experiments/currency-format/HYPOTHESIS.md) · positive control | Does a rule carrying a convention the code lacks change what the agent writes? | 1 / 10 | **10 / 10** | p = 0.004 · 10 pairs over 2 runs · strong |
 | [currency-format-codex](experiments/currency-format-codex/HYPOTHESIS.md) | The same, on Codex reading `AGENTS.md` | 0 / 5 | **5 / 5** | p = 0.063 · 5 pairs · directional |
-| [currency-format-redundant](experiments/currency-format-redundant/HYPOTHESIS.md) | Is the rule still needed when a neighbouring function already shows the convention? | 3 / 10 | **10 / 10** | p = 0.016 · 10 pairs over 2 runs · convincing |
+| [currency-format-redundant](experiments/currency-format-redundant/HYPOTHESIS.md) | Is the rule still needed when a neighboring function already shows the convention? | 3 / 10 | **10 / 10** | p = 0.016 · 10 pairs over 2 runs · convincing |
 | [scope-discipline](experiments/scope-discipline/HYPOTHESIS.md) | Does "deliver exactly what was asked" shrink a tightly scoped fix? | 5 / 5 | 5 / 5 | p = 1.000 · no effect on success |
 | [scope-discipline-open](experiments/scope-discipline-open/HYPOTHESIS.md) | Does it shrink an open-ended addition? | 5 / 5 | 5 / 5 | p = 1.000 · identical in every trial |
 
@@ -173,7 +175,7 @@ The October scope rule showed little benefit on these two tasks.
   Git repository, a memory written in one trial could have been read in another.
   The records do not establish whether this happened. Version 0.3.1 disables
   auto-memory in isolated Claude trials. A change between dates cannot by
-  itself identify the memory fix as its cause. [Harness fix](https://github.com/erickdronski/contexttest/blob/0c08733a767fdc0a9f17d811825ac2c8d46b4a80/CHANGELOG.md#L13-L19)
+  itself identify the memory fix as its cause. [Harness fix](https://github.com/erickdronski/contexttest/blob/0c08733a767fdc0a9f17d811825ac2c8d46b4a80/CHANGELOG.md#L7-L12)
 - **Small, single-file tasks.** Rules about architecture, multi-file changes,
   or long autonomous runs were not tested.
 - **Small samples.** Five to ten paired attempts per experiment. The paired
@@ -219,7 +221,8 @@ The October scope rule showed little benefit on these two tasks.
 
 - **Predictions first.** Each experiment's `HYPOTHESIS.md` states what would
   count as the rule working, and was committed before any trial ran — commit
-  `af742fc` contains every prediction and no result.
+  `af742fc` contains every prediction and no result from the re-run (it does
+  hold the two retracted August reports).
 - **The setup removes the answer key.** Each trial starts in a disposable Git
   worktree. Setup removes the candidate instruction files, experiment configs,
   hypotheses, results, and this README. Sibling fixtures stay in place, including
@@ -236,7 +239,8 @@ The October scope rule showed little benefit on these two tasks.
   The second runs were not in the pre-registered design (see the limits above).
 - **November report export.** All 20 November Codex processes exited successfully with
   generated tokens. Before publication, each trial's assertions, pairing,
-  changed files, and timing were checked against the original run. The public
+  changed files, and timing were checked against the original run; that
+  comparison is not published. The public
   report omits the agent's process streams, which contain local diagnostics.
   The grader output and all measurements are retained. The export option is
   `--omit-agent-transcripts`. [Export tool](tools/publish_report.py)
@@ -244,7 +248,10 @@ The October scope rule showed little benefit on these two tasks.
   replaces known local paths with placeholders and re-renders the HTML from the
   scrubbed JSON. It requires a new destination, checks for residual home paths,
   and publishes both files only after rendering succeeds. Review output for
-  other identifying details before sharing; this is not a general secret scanner.
+  other identifying details before sharing; this is not a general secret
+  scanner, and absolute paths outside home directories (`/private/tmp/…`,
+  `/Volumes/…`) pass it. The two retracted reports keep their original local
+  paths because they are kept unedited.
 
 ## Reproduce it
 
@@ -304,6 +311,11 @@ results/<name>/<date>/
   report.json, report.html          one run
   run-1/, run-2/, pooled/           repeated runs and their pooled analysis
 ```
+
+`currency-format-codex` has no `fixture/` of its own: its task edits
+`currency-format`'s fixture. Directory dates are the experimenter's local date
+(US Eastern); run ids and `generatedAt` inside reports are UTC, so
+`results/currency-format-codex/2026-11-20/` holds run `20261121T025317994Z`.
 
 ## Contributing an experiment
 
