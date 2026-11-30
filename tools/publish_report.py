@@ -142,6 +142,29 @@ def scrubber(root, home=None):
     return scrub
 
 
+def producing_root(report):
+    """The checkout that produced a report, from where ContextTest wrote it.
+
+    A fresh report records its own absolute path in artifacts.json, for
+    example /Users/sam/findings/.contexttest/reports/<run>/report.json.
+    """
+    path = (report.get("artifacts") or {}).get("json") if isinstance(report.get("artifacts"), dict) else None
+    found = re.match(r"^(/.+?)/\.contexttest/(?:reports|aggregates)/", path) if isinstance(path, str) else None
+    return found.group(1) if found else None
+
+
+def scrubbers(roots, home=None):
+    """One scrub function for several repository roots, longest root first."""
+    functions = [scrubber(root, home) for root in sorted(set(roots), key=len, reverse=True)]
+
+    def scrub(text):
+        for function in functions:
+            text = function(text)
+        return text
+
+    return scrub
+
+
 def _reject_duplicates(pairs):
     # json keeps the last of two equal keys silently; a report never has them.
     seen = set()
@@ -318,7 +341,10 @@ def main(argv):
     if args.omit_agent_transcripts:
         omit_transcripts(report)
 
-    report = walk(report, scrubber(root))
+    # Scrub the checkout that produced the report as well as this one, so a
+    # report exported from another checkout does not keep its worktree paths.
+    roots = [root] + ([producing_root(report)] if producing_root(report) else [])
+    report = walk(report, scrubbers(roots))
     report["artifacts"] = {"json": "report.json", "html": "report.html"}
 
     destination = args.destination

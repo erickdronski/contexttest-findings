@@ -28,6 +28,13 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- A report exported from a different checkout than the one that produced it
+  kept the producing checkout's worktree paths (only the current directory's
+  repository was scrubbed) and was published with exit 0. The export tool now
+  also scrubs the producing checkout, read from the report's own
+  `artifacts.json` path, and refuses any `/.contexttest/worktrees/` path it
+  still cannot place.
+
 - The test suite failed for contributors whose Git configuration signs commits
   (the sanitizer test inherited it) and with `HOME=/` (four export tests). Test
   repositories now ignore the global and system Git configuration, and export

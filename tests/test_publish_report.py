@@ -175,6 +175,25 @@ class TestPublishReport(unittest.TestCase):
             self.publish(leak)
         self.assertFalse(self.destination.exists())
 
+    def test_a_report_produced_in_another_checkout_is_scrubbed_for_that_checkout_too(self):
+        other = "/Users/sam/other-checkout"
+        self.source.write_text(json.dumps(report(
+            artifacts={"json": other + "/.contexttest/reports/run-1/report.json"},
+            variants=[{"trials": [{"stdout": "edited " + other + "/.contexttest/worktrees/run-1/fix-rule-1/x.py"
+                                             + " and read " + other + "/README.md"}]}],
+        )))
+        self.publish()
+        data = json.loads((self.destination / "report.json").read_text())
+        self.assertEqual(data["variants"][0]["trials"][0]["stdout"], "edited <worktree>/x.py and read <repo>/README.md")
+
+    def test_a_report_with_an_unrecognised_worktree_path_is_refused(self):
+        self.source.write_text(json.dumps(report(
+            variants=[{"trials": [{"stdout": "edited /srv/build/.contexttest/worktrees/run-1/fix-1/x.py"}]}],
+        )))
+        with self.assertRaisesRegex(ValueError, "still contains a machine path"):
+            self.publish()
+        self.assertFalse(self.destination.exists())
+
     def test_paths_in_dictionary_keys_are_scrubbed_without_losing_values(self):
         data = {str(self.root / "file"): {"score": 0.5}}
         self.assertEqual(
