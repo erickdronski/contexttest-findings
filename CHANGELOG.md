@@ -156,6 +156,12 @@ recorded in `CORRECTIONS.md`.
 
 ### Added
 
+- A dated addendum at the end of each `RETRACTED.md` (the original text is
+  unchanged) states the August setup (ContextTest 0.2.0, three attempts, no
+  setup command, no recorded isolation, no pinned model), the measured token
+  cost of the delivered rule against the estimate in the note, and why the
+  retracted JSON keeps local paths.
+
 - `.gitattributes` marks `results/**` and `experiments/**` as never converted,
   so a checkout with `core.autocrlf=true` (Git for Windows' default) keeps the
   published bytes; before, the 267-byte rule became 274 bytes. The pinned

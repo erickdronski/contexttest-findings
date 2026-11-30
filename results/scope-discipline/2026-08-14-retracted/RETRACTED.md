@@ -25,3 +25,20 @@ was followed.
 
 The experiment was re-run with the rule delivered through `CLAUDE.md`. See
 `../2026-10-06/` and the README.
+
+## Addendum, 2026-11-29
+
+The text above is unchanged. Three facts it did not state:
+
+- **The August setup.** These runs used ContextTest 0.2.0 with three attempts
+  per arm, no setup command (`setupCommands` is 0, so nothing was removed from
+  the agent's worktree), no recorded isolation from user-level settings (the
+  report's `agent` has no `isolate` field), and no pinned model (`agent.model` is null; the transcripts record `claude-opus-4-6[1m]`).
+  The October re-run changed all of these as well as the instruction file.
+- **The token estimate.** "Roughly 120 tokens to every request" is the
+  harness's estimate from the rule's size. When the same rule was delivered in
+  October it added 415 input tokens per request (`comparison.deliveryCheck`
+  in `../2026-10-06/report.json`), about 1,250 per trial; the August
+  difference was about 22 per trial. See `CORRECTIONS.md`.
+- **Machine paths.** `report.json` here keeps the local paths it was written
+  with, because the file is kept unedited.
