@@ -100,6 +100,76 @@ def scrubber(root, home=None):
     return scrub
 
 
+def _reject_duplicates(pairs):
+    # json keeps the last of two equal keys silently; a report never has them.
+    seen = set()
+    for key, _ in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate key {key!r}")
+        seen.add(key)
+    return dict(pairs)
+
+
+def load_report(path):
+    """Read a report file, naming the file in every error."""
+    try:
+        data = Path(path).read_bytes()
+    except OSError as exc:
+        raise ValueError(f"cannot read {path}: {exc.strerror or exc}") from exc
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError(
+            f"{path} is not UTF-8 (byte 0x{data[exc.start]:02x} at offset {exc.start})"
+        ) from exc
+    try:
+        return json.loads(text, object_pairs_hook=_reject_duplicates)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"{path} is not valid JSON (line {exc.lineno}, column {exc.colno}: {exc.msg})"
+        ) from exc
+    except ValueError as exc:
+        raise ValueError(
+            f"{path} has a {exc}; refusing to guess which value is the evidence"
+        ) from exc
+    except RecursionError as exc:
+        raise ValueError(f"{path} is nested too deeply to read") from exc
+
+
+def _type_name(value):
+    return {dict: "an object", list: "a list", str: "a string", bool: "a boolean",
+            type(None): "null"}.get(type(value), "a number")
+
+
+def validate_report(report, path):
+    """Refuse anything that is not shaped like a ContextTest report."""
+    def refuse(problem):
+        raise ValueError(f"{path} is not a ContextTest report: {problem}")
+
+    if not isinstance(report, dict):
+        refuse(f"top level is {_type_name(report)}, expected an object")
+    version = report.get("schemaVersion")
+    if not isinstance(version, int) or isinstance(version, bool):
+        refuse("it has no integer schemaVersion")
+    kind = report.get("kind", "experiment")
+    if kind not in KNOWN_KINDS:
+        refuse(f"kind {kind!r} is not one of {', '.join(KNOWN_KINDS)}")
+    field = "arms" if kind == "ablation" else "variants"
+    groups = report.get(field)
+    if not isinstance(groups, list):
+        refuse(f"{field} is {_type_name(groups)}, expected a list")
+    for index, group in enumerate(groups):
+        if not isinstance(group, dict):
+            refuse(f"{field}[{index}] is {_type_name(group)}, expected an object")
+        trials = group.get("trials", [])
+        if not isinstance(trials, list):
+            refuse(f"{field}[{index}].trials is {_type_name(trials)}, expected a list")
+        for number, trial in enumerate(trials):
+            if not isinstance(trial, dict):
+                refuse(f"{field}[{index}].trials[{number}] is {_type_name(trial)}, expected an object")
+    return kind
+
+
 def trial_lists(value):
     """Yield every list of trials in a report, wherever it sits.
 
@@ -172,9 +242,9 @@ def main(argv):
         "preserving assertion output, and record the omission in the report",
     )
     args = parser.parse_args(argv[1:])
+    report = load_report(args.source)
+    validate_report(report, args.source)
     root = repository_root()
-    with open(args.source, encoding="utf-8") as handle:
-        report = json.load(handle)
 
     if args.omit_agent_transcripts:
         omit_transcripts(report)
@@ -263,8 +333,22 @@ def assert_no_machine_paths(text, name):
         )
 
 
-if __name__ == "__main__":
+def run(argv):
+    """Run the tool and return its exit status, printing one line on failure."""
     try:
-        main(sys.argv)
+        main(argv)
+        return 0
+    except KeyboardInterrupt:
+        print("publish_report: interrupted; nothing was published", file=sys.stderr)
+        return 130
+    except RecursionError:
+        print("publish_report: the report is nested too deeply to process; nothing was published",
+              file=sys.stderr)
+        return 1
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
-        sys.exit(f"publish_report: {exc}")
+        print(f"publish_report: {exc}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv))

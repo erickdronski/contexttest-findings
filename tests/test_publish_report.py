@@ -4,17 +4,24 @@ import importlib.util
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+TOOL = ROOT / "tools/publish_report.py"
 spec = importlib.util.spec_from_file_location(
     "publish_report", ROOT / "tools/publish_report.py"
 )
 publisher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publisher)
+
+
+def report(**fields):
+    """The smallest document the tool accepts as a ContextTest report."""
+    return {"schemaVersion": 1, "kind": "experiment", "variants": [], **fields}
 
 
 class TestPublishReport(unittest.TestCase):
@@ -24,7 +31,7 @@ class TestPublishReport(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.source = self.root / "input.json"
         self.destination = self.root / "published"
-        self.source.write_text(json.dumps({"output": "safe sample", "score": 0.5}))
+        self.source.write_text(json.dumps(report(output="safe sample", score=0.5)))
 
     def render(self, command, **kwargs):
         source = Path(command[-1])
@@ -54,7 +61,7 @@ class TestPublishReport(unittest.TestCase):
 
     def test_agent_transcripts_remain_in_default_export(self):
         trial = {"stdout": "agent's answer", "stderr": "ordinary agent diagnostic"}
-        self.source.write_text(json.dumps({"variants": [{"trials": [trial]}]}))
+        self.source.write_text(json.dumps(report(variants=[{"trials": [trial]}])))
         self.publish()
         data = json.loads((self.destination / "report.json").read_text())
         self.assertEqual(data["variants"][0]["trials"], [trial])
@@ -71,8 +78,8 @@ class TestPublishReport(unittest.TestCase):
             "usage": {"outputTokens": 45},
         }
         quiet_trial = {"stdout": "", "passed": True}
-        report = {"variants": [{"trials": [trial]}, {"trials": [quiet_trial]}]}
-        self.source.write_text(json.dumps(report))
+        original = report(variants=[{"trials": [trial]}, {"trials": [quiet_trial]}])
+        self.source.write_text(json.dumps(original))
         self.publish(flags=["--omit-agent-transcripts"])
         placeholder = "[Agent transcript omitted from public export]"
         expected = {**trial, "stdout": placeholder, "stderr": placeholder}
@@ -83,7 +90,7 @@ class TestPublishReport(unittest.TestCase):
                 {"trials": [expected]}, {"trials": [quiet_trial]}
             ])
             self.assertEqual(exported["export"], {"agentTranscripts": "omitted"})
-        self.assertEqual(json.loads(self.source.read_text()), report)
+        self.assertEqual(json.loads(self.source.read_text()), original)
 
     def transcripts_left(self, value):
         """Every non-placeholder stdout/stderr string inside any trial."""
@@ -97,7 +104,7 @@ class TestPublishReport(unittest.TestCase):
 
     def test_omit_transcripts_covers_ablation_and_pooled_reports(self):
         trial = {"variant": "full", "stdout": "agent's answer", "stderr": "diagnostic", "passed": True}
-        reports = {
+        documents = {
             "ablation": {"schemaVersion": 1, "kind": "ablation",
                          "arms": [{"name": "full", "trials": [dict(trial)]},
                                   {"name": "without-scope", "trials": [dict(trial, variant="without-scope")]}]},
@@ -105,10 +112,10 @@ class TestPublishReport(unittest.TestCase):
                           "variants": [{"name": "a", "trials": [dict(trial)]}],
                           "sources": [{"variants": [{"name": "a", "trials": [dict(trial)]}]}]},
         }
-        for kind, report in reports.items():
+        for kind, document in documents.items():
             with self.subTest(kind=kind):
-                self.assertTrue(self.transcripts_left(report))
-                self.source.write_text(json.dumps(report))
+                self.assertTrue(self.transcripts_left(document))
+                self.source.write_text(json.dumps(document))
                 destination = self.root / f"published-{kind}"
                 self.destination = destination
                 self.publish(flags=["--omit-agent-transcripts"])
@@ -118,7 +125,7 @@ class TestPublishReport(unittest.TestCase):
 
     def test_omit_transcripts_refuses_an_unknown_report_kind(self):
         self.source.write_text(json.dumps({"schemaVersion": 1, "kind": "sweep", "runs": [{"trials": []}]}))
-        with self.assertRaisesRegex(ValueError, "kind 'sweep' is not one this tool knows"):
+        with self.assertRaisesRegex(ValueError, "kind 'sweep' is not one of"):
             self.publish(flags=["--omit-agent-transcripts"])
         self.assertFalse(self.destination.exists())
 
@@ -146,7 +153,7 @@ class TestPublishReport(unittest.TestCase):
             r"C:\Users\anotherperson\repo",
         ):
             with self.subTest(path=path):
-                self.source.write_text(json.dumps({"output": path}))
+                self.source.write_text(json.dumps(report(output=path)))
                 with self.assertRaisesRegex(ValueError, "still contains a machine path"):
                     self.publish()
                 self.assertFalse(self.destination.exists())
@@ -171,6 +178,84 @@ class TestPublishReport(unittest.TestCase):
             publisher.walk(
                 {str(self.root): 1, "<repo>": 2}, publisher.scrubber(str(self.root))
             )
+
+
+class TestBadInput(unittest.TestCase):
+    """Wrong-shape input gives one line on stderr and exit 1, never a traceback."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.dir = Path(temporary.name)
+
+    def run_tool(self, content, name="input.json"):
+        source = self.dir / name
+        if isinstance(content, bytes):
+            source.write_bytes(content)
+        elif content is not None:
+            source.write_text(content, encoding="utf-8")
+        destination = self.dir / "out"
+        result = subprocess.run(
+            [sys.executable, str(TOOL), str(source), str(destination)],
+            cwd=ROOT, capture_output=True, text=True,
+            env={**os.environ, "CONTEXTTEST_CLI": "false"},
+        )
+        self.assertFalse(destination.exists())
+        return result
+
+    def test_each_wrong_shape_is_refused_in_one_line(self):
+        # Python 3.9's decoder stops at this depth; later versions read it and
+        # the scrubber's walk stops instead. Either way: one line, exit 1.
+        deep = '{"schemaVersion": 1, "variants": [], "x": ' + "[" * 5000 + "]" * 5000 + "}"
+        cases = {
+            "[1,2,3]": "top level is a list, expected an object",
+            '"just a string"': "top level is a string, expected an object",
+            '{"variants": []}': "it has no integer schemaVersion",
+            '{"schemaVersion": "1", "variants": []}': "it has no integer schemaVersion",
+            '{"schemaVersion": 1, "variants": null}': "variants is null, expected a list",
+            '{"schemaVersion": 1, "variants": ["x"]}': "variants[0] is a string, expected an object",
+            '{"schemaVersion": 1, "variants": [{"trials": "x"}]}': "variants[0].trials is a string",
+            '{"schemaVersion": 1, "variants": [{"trials": [7]}]}': "variants[0].trials[0] is a number",
+            '{"schemaVersion": 1, "kind": "ablation", "variants": []}': "arms is null, expected a list",
+            '{"schemaVersion": 1, "kind": "sweep"}': "kind 'sweep' is not one of",
+            '{"schemaVersion": 1, "variants": [], "winner": "a", "winner": "b"}': "duplicate key 'winner'",
+            "": "is not valid JSON (line 1, column 1",
+            "{not json": "is not valid JSON",
+            deep: "nested too deeply",
+            b'{"name": "caf\xe9"}': "is not UTF-8 (byte 0xe9 at offset 13)",
+        }
+        for content, expected in cases.items():
+            with self.subTest(content=content[:40]):
+                result = self.run_tool(content)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+                self.assertIn(expected, result.stderr)
+                self.assertTrue(result.stderr.startswith("publish_report: "))
+
+    def test_missing_file_and_directory_are_refused_in_one_line(self):
+        for name, expected in (("missing.json", "cannot read"), (".", "cannot read")):
+            with self.subTest(name=name):
+                result = self.run_tool(None, name=name)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(expected, result.stderr)
+                self.assertEqual(len(result.stderr.strip().splitlines()), 1, result.stderr)
+
+    def test_interrupt_exits_130_and_publishes_nothing(self):
+        source = self.dir / "input.json"
+        source.write_text(json.dumps(report()))
+        destination = self.dir / "out"
+
+        def interrupt(*args, **kwargs):
+            raise KeyboardInterrupt
+
+        with patch.object(publisher, "repository_root", return_value=str(self.dir)), \
+                patch.object(publisher.subprocess, "run", side_effect=interrupt), \
+                patch.dict(os.environ, {"CONTEXTTEST_CLI": "test-renderer"}):
+            status = publisher.run(["publish_report.py", str(source), str(destination)])
+        self.assertEqual(status, 130)
+        self.assertFalse(destination.exists())
+        self.assertFalse(list(self.dir.glob(".report-draft-*")))
 
 
 class TestMachinePathCheck(unittest.TestCase):

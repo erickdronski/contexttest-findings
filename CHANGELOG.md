@@ -20,6 +20,16 @@ recorded in `CORRECTIONS.md`.
 
 ### Fixed
 
+- `tools/publish_report.py` crashed with a Python traceback on input that was
+  valid JSON but not a report (a list, a string, `"variants": null`, variants
+  holding strings), on deeply nested input and on Ctrl-C. It now checks the
+  report's shape before doing anything and prints one line naming the file and
+  the problem, for example `input.json is not a ContextTest report: top level
+  is a list, expected an object`. Invalid JSON, non-UTF-8 input and unreadable
+  files are reported the same way; a key repeated in one object is refused
+  instead of silently keeping the last value. Ctrl-C prints one line and exits
+  130 with nothing published.
+
 - The check that refuses to publish a report containing a home directory
   missed common forms: `/Users/alice` with no trailing slash, `/home/bob` before
   a space, `HOME="/Users/carol"`, `/root/...`, lowercase `/users/...`, `~ivan/`
