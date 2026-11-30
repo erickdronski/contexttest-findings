@@ -110,8 +110,15 @@ class TestStubAgent(unittest.TestCase):
         self.assertEqual(events[-1]["type"], "turn.completed")
 
     def test_the_stub_copies_the_layout_of_an_example_in_the_instruction_file(self):
-        value, _ = self.run_stub("Amounts look like `7.25 XTS` here.\n")
+        instructions = "Amounts look like `7.25 XTS` here.\n"
+        value, events = self.run_stub(instructions)
         self.assertEqual(value, "12.50 XTS")
+        # Input grows with the instruction file, as the harness's delivery check expects.
+        _, bare = self.run_stub()
+        self.assertEqual(
+            events[-1]["usage"]["input_tokens"] - bare[-1]["usage"]["input_tokens"],
+            -(-len(instructions) // 4),
+        )
 
     def test_version_identifies_the_stub(self):
         result = subprocess.run(
